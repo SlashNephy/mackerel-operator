@@ -25,8 +25,6 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	mackerelv1alpha1 "github.com/SlashNephy/mackerel-operator/api/v1alpha1"
 )
 
@@ -47,10 +45,8 @@ var _ = Describe("ExternalMonitor Controller", func() {
 			err := k8sClient.Get(ctx, typeNamespacedName, externalmonitor)
 			if err != nil && errors.IsNotFound(err) {
 				resource := &mackerelv1alpha1.ExternalMonitor{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      resourceName,
-						Namespace: "default",
-					},
+					Name:      resourceName,
+					Namespace: "default",
 					Spec: mackerelv1alpha1.ExternalMonitorSpec{
 						URL: "https://example.com/healthz",
 					},
@@ -93,10 +89,8 @@ var _ = Describe("ExternalMonitor Controller", func() {
 
 		newHeaderResource := func(name string, header mackerelv1alpha1.HeaderField) *mackerelv1alpha1.ExternalMonitor {
 			return &mackerelv1alpha1.ExternalMonitor{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      name,
-					Namespace: "default",
-				},
+				Name:      name,
+				Namespace: "default",
 				Spec: mackerelv1alpha1.ExternalMonitorSpec{
 					URL:     "https://example.com/healthz",
 					Headers: new([]mackerelv1alpha1.HeaderField{header}),

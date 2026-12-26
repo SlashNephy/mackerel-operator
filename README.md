@@ -284,7 +284,7 @@ spec:
 
 ## Development
 
-The toolchain (Go, Helm, kind, and Kubebuilder) is pinned in [mise.toml](https://github.com/SlashNephy/mackerel-operator/blob/main/mise.toml).
+The toolchain (Go, golangci-lint, Helm, kind, and Kubebuilder) is pinned in [mise.toml](https://github.com/SlashNephy/mackerel-operator/blob/main/mise.toml).
 
 ```bash
 mise install

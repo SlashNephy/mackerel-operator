@@ -36,7 +36,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	utilyaml "k8s.io/apimachinery/pkg/util/yaml"
 	"k8s.io/client-go/kubernetes/scheme"
@@ -140,11 +139,11 @@ func setup(ctx context.Context, manifests []byte) error {
 		}
 	}
 
-	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: testNamespace}}
+	ns := &corev1.Namespace{Name: testNamespace}
 	if err := k8sClient.Create(ctx, ns); err != nil {
 		return fmt.Errorf("failed to create namespace: %w", err)
 	}
-	sa := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: testNamespace}}
+	sa := &corev1.ServiceAccount{Name: "default", Namespace: testNamespace}
 	if err := k8sClient.Create(ctx, sa); err != nil && !apierrors.IsAlreadyExists(err) {
 		return fmt.Errorf("failed to create service account: %w", err)
 	}
@@ -174,12 +173,10 @@ func waitForPolicy(ctx context.Context) error {
 
 func newPod(name string, labels, annotations map[string]string) *corev1.Pod {
 	return &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:        name,
-			Namespace:   testNamespace,
-			Labels:      labels,
-			Annotations: annotations,
-		},
+		Name:        name,
+		Namespace:   testNamespace,
+		Labels:      labels,
+		Annotations: annotations,
 		Spec: corev1.PodSpec{
 			// envtest disables the ServiceAccount admission plugin, which fills this in on real clusters.
 			ServiceAccountName: "default",
@@ -374,8 +371,8 @@ func TestInjection(t *testing.T) {
 			pod: func() *corev1.Pod {
 				pod := newPod("volume-conflict", inject, map[string]string{annotationSecret: "mackerel-api-key"})
 				pod.Spec.Volumes = []corev1.Volume{{
-					Name:         tmpVolumeName,
-					VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+					Name:     tmpVolumeName,
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				}}
 				return pod
 			},
@@ -390,8 +387,8 @@ func TestInjection(t *testing.T) {
 				pod := newPod("existing", inject, map[string]string{annotationSecret: "mackerel-api-key"})
 				pod.Spec.InitContainers = []corev1.Container{{Name: "init", Image: "busybox"}}
 				pod.Spec.Volumes = []corev1.Volume{{
-					Name:         "data",
-					VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+					Name:     "data",
+					EmptyDir: &corev1.EmptyDirVolumeSource{},
 				}}
 				return pod
 			},
@@ -421,12 +418,12 @@ func TestRestrictedNamespace(t *testing.T) {
 	ctx := context.Background()
 	const namespace = "agent-injector-restricted"
 
-	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
+	ns := &corev1.Namespace{
 		Name:   namespace,
 		Labels: map[string]string{"pod-security.kubernetes.io/enforce": "restricted"},
-	}}
+	}
 	require.NoError(t, k8sClient.Create(ctx, ns))
-	sa := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "default", Namespace: namespace}}
+	sa := &corev1.ServiceAccount{Name: "default", Namespace: namespace}
 	require.NoError(t, client.IgnoreAlreadyExists(k8sClient.Create(ctx, sa)))
 
 	pod := newPod("restricted",

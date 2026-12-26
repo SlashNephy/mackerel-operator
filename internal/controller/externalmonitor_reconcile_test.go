@@ -11,7 +11,6 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -29,10 +28,8 @@ func TestExternalMonitorReconciler_ReconcileCreatesMonitor(t *testing.T) {
 	ctx := context.Background()
 	scheme := newExternalMonitorTestScheme(t)
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "api-health",
-			Namespace: "default",
-		},
+		Name:      "api-health",
+		Namespace: "default",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL:  "https://example.com/healthz",
 			Memo: "human memo",
@@ -54,7 +51,7 @@ func TestExternalMonitorReconciler_ReconcileCreatesMonitor(t *testing.T) {
 	}
 
 	result, err := reconciler.Reconcile(ctx, reconcile.Request{
-		NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+		Name: "api-health", Namespace: "default",
 	})
 
 	require.NoError(t, err)
@@ -89,10 +86,8 @@ func TestExternalMonitorReconciler_ReconcileUpdatesOwnedMonitor(t *testing.T) {
 	ctx := context.Background()
 	scheme := newExternalMonitorTestScheme(t)
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "api-health",
-			Namespace: "default",
-		},
+		Name:      "api-health",
+		Namespace: "default",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL:  "https://example.com/new",
 			Memo: "new memo",
@@ -125,7 +120,7 @@ func TestExternalMonitorReconciler_ReconcileUpdatesOwnedMonitor(t *testing.T) {
 	}
 
 	_, err := reconciler.Reconcile(ctx, reconcile.Request{
-		NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+		Name: "api-health", Namespace: "default",
 	})
 
 	require.NoError(t, err)
@@ -145,10 +140,8 @@ func TestExternalMonitorReconciler_ReconcileMarksOwnershipLost(t *testing.T) {
 	ctx := context.Background()
 	scheme := newExternalMonitorTestScheme(t)
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "api-health",
-			Namespace: "default",
-		},
+		Name:      "api-health",
+		Namespace: "default",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL: "https://example.com/healthz",
 		},
@@ -176,7 +169,7 @@ func TestExternalMonitorReconciler_ReconcileMarksOwnershipLost(t *testing.T) {
 	}
 
 	_, err := reconciler.Reconcile(ctx, reconcile.Request{
-		NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+		Name: "api-health", Namespace: "default",
 	})
 
 	require.NoError(t, err)
@@ -195,10 +188,8 @@ func TestExternalMonitorReconciler_ReconcileRestoresMarker(t *testing.T) {
 	ctx := context.Background()
 	scheme := newExternalMonitorTestScheme(t)
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "api-health",
-			Namespace: "default",
-		},
+		Name:      "api-health",
+		Namespace: "default",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL: "https://example.com/healthz",
 		},
@@ -228,7 +219,7 @@ func TestExternalMonitorReconciler_ReconcileRestoresMarker(t *testing.T) {
 	}
 
 	_, err := reconciler.Reconcile(ctx, reconcile.Request{
-		NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+		Name: "api-health", Namespace: "default",
 	})
 
 	require.NoError(t, err)
@@ -247,10 +238,8 @@ func TestExternalMonitorReconciler_ReconcileNoopsOwnedMonitor(t *testing.T) {
 	ctx := context.Background()
 	scheme := newExternalMonitorTestScheme(t)
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "api-health",
-			Namespace: "default",
-		},
+		Name:      "api-health",
+		Namespace: "default",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL: "https://example.com/healthz",
 		},
@@ -279,7 +268,7 @@ func TestExternalMonitorReconciler_ReconcileNoopsOwnedMonitor(t *testing.T) {
 	}
 
 	_, err := reconciler.Reconcile(ctx, reconcile.Request{
-		NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+		Name: "api-health", Namespace: "default",
 	})
 
 	require.NoError(t, err)
@@ -296,10 +285,8 @@ func TestExternalMonitorReconciler_ReconcilePrefersOwnedMarkerOverNameOrder(t *t
 	ctx := context.Background()
 	scheme := newExternalMonitorTestScheme(t)
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "api-health",
-			Namespace: "default",
-		},
+		Name:      "api-health",
+		Namespace: "default",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL: "https://example.com/healthz",
 		},
@@ -339,7 +326,7 @@ func TestExternalMonitorReconciler_ReconcilePrefersOwnedMarkerOverNameOrder(t *t
 	}
 
 	_, err := reconciler.Reconcile(ctx, reconcile.Request{
-		NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+		Name: "api-health", Namespace: "default",
 	})
 
 	require.NoError(t, err)
@@ -353,10 +340,8 @@ func TestExternalMonitorReconciler_ReconcileRateLimited(t *testing.T) {
 	ctx := context.Background()
 	scheme := newExternalMonitorTestScheme(t)
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "api-health",
-			Namespace: "default",
-		},
+		Name:      "api-health",
+		Namespace: "default",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL: "https://example.com/healthz",
 		},
@@ -378,7 +363,7 @@ func TestExternalMonitorReconciler_ReconcileRateLimited(t *testing.T) {
 	}
 
 	result, err := reconciler.Reconcile(ctx, reconcile.Request{
-		NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+		Name: "api-health", Namespace: "default",
 	})
 
 	require.NoError(t, err)
@@ -397,10 +382,8 @@ func TestExternalMonitorReconciler_ReconcileSkipsStatusWriteWhenAlreadyInSync(t 
 	ctx := context.Background()
 	scheme := newExternalMonitorTestScheme(t)
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "api-health",
-			Namespace: "default",
-		},
+		Name:      "api-health",
+		Namespace: "default",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL: "https://example.com/healthz",
 		},
@@ -419,7 +402,7 @@ func TestExternalMonitorReconciler_ReconcileSkipsStatusWriteWhenAlreadyInSync(t 
 		HashLength: 7,
 	}
 	request := reconcile.Request{
-		NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+		Name: "api-health", Namespace: "default",
 	}
 
 	_, err := reconciler.Reconcile(ctx, request)
@@ -444,10 +427,8 @@ func TestExternalMonitorReconciler_ReconcileSurvivesConcurrentSpecUpdate(t *test
 	ctx := context.Background()
 	scheme := newExternalMonitorTestScheme(t)
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "api-health",
-			Namespace: "default",
-		},
+		Name:      "api-health",
+		Namespace: "default",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL: "https://example.com/healthz",
 		},
@@ -476,7 +457,7 @@ func TestExternalMonitorReconciler_ReconcileSurvivesConcurrentSpecUpdate(t *test
 	}
 
 	result, err := reconciler.Reconcile(ctx, reconcile.Request{
-		NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+		Name: "api-health", Namespace: "default",
 	})
 
 	require.NoError(t, err)
@@ -519,11 +500,9 @@ func TestExternalMonitorReconciler_ReconcileDelete(t *testing.T) {
 			ctx := context.Background()
 			scheme := newExternalMonitorTestScheme(t)
 			cr := &mackerelv1alpha1.ExternalMonitor{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "api-health",
-					Namespace:  "default",
-					Finalizers: []string{externalMonitorFinalizer},
-				},
+				Name:       "api-health",
+				Namespace:  "default",
+				Finalizers: []string{externalMonitorFinalizer},
 				Spec: mackerelv1alpha1.ExternalMonitorSpec{
 					URL: "https://example.com/healthz",
 				},
@@ -556,7 +535,7 @@ func TestExternalMonitorReconciler_ReconcileDelete(t *testing.T) {
 			require.NoError(t, k8sClient.Delete(ctx, cr))
 
 			_, err := reconciler.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+				Name: "api-health", Namespace: "default",
 			})
 
 			require.NoError(t, err)
@@ -578,11 +557,9 @@ func TestExternalMonitorReconciler_ReconcileDeleteSurvivesConcurrentMetadataUpda
 	ctx := context.Background()
 	scheme := newExternalMonitorTestScheme(t)
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:       "api-health",
-			Namespace:  "default",
-			Finalizers: []string{externalMonitorFinalizer},
-		},
+		Name:       "api-health",
+		Namespace:  "default",
+		Finalizers: []string{externalMonitorFinalizer},
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL: "https://example.com/healthz",
 		},
@@ -623,7 +600,7 @@ func TestExternalMonitorReconciler_ReconcileDeleteSurvivesConcurrentMetadataUpda
 	require.NoError(t, k8sClient.Delete(ctx, cr))
 
 	_, err := reconciler.Reconcile(ctx, reconcile.Request{
-		NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+		Name: "api-health", Namespace: "default",
 	})
 
 	require.NoError(t, err)

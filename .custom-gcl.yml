@@ -2,8 +2,9 @@
 # When you run 'make lint', it will automatically build a custom golangci-lint binary
 # with all the plugins listed below.
 #
+# The golangci-lint version is not set here: 'make golangci-lint' passes the one pinned in mise.toml.
+#
 # See: https://golangci-lint.run/plugins/module-plugins/
-version: v2.8.0
 plugins:
   # logcheck validates structured logging calls and parameters (e.g., balanced key-value pairs)
   - module: "sigs.k8s.io/logtools"

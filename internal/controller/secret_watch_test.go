@@ -28,7 +28,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -80,8 +79,8 @@ var _ = Describe("Secret watch configuration", func() {
 			}()
 			Eventually(func() bool { return mgr.GetCache().WaitForCacheSync(runCtx) }, 10*time.Second).Should(BeTrue())
 			cr := &mackerelv1alpha1.ExternalMonitor{
-				ObjectMeta: metav1.ObjectMeta{GenerateName: "secret-watch-", Namespace: "default"},
-				Spec:       mackerelv1alpha1.ExternalMonitorSpec{URL: "https://example.com/healthz"},
+				GenerateName: "secret-watch-", Namespace: "default",
+				Spec: mackerelv1alpha1.ExternalMonitorSpec{URL: "https://example.com/healthz"},
 			}
 			Expect(k8sClient.Create(runCtx, cr)).To(Succeed())
 			defer func() {
