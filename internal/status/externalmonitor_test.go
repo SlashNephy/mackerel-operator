@@ -10,7 +10,7 @@ import (
 
 func TestMarkReady(t *testing.T) {
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{Generation: 3},
+		Generation: 3,
 	}
 	MarkReady(cr, SyncResult{
 		MonitorID: "mon-1",
@@ -47,7 +47,7 @@ func TestMarkReady(t *testing.T) {
 func TestMarkReadyKeepsLastSyncedAtWhenNothingWasApplied(t *testing.T) {
 	synced := metav1.NewTime(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{Generation: 3},
+		Generation: 3,
 		Status: mackerelv1alpha1.ExternalMonitorStatus{
 			LastSyncedAt: &synced,
 		},
@@ -66,7 +66,7 @@ func TestMarkReadyKeepsLastSyncedAtWhenNothingWasApplied(t *testing.T) {
 
 func TestMarkOwnershipLost(t *testing.T) {
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{Generation: 5},
+		Generation: 5,
 	}
 	MarkOwnershipLost(cr, "marker missing and monitor differs")
 
@@ -81,7 +81,7 @@ func TestMarkOwnershipLost(t *testing.T) {
 
 func TestMarkInvalidSpec(t *testing.T) {
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{Generation: 7},
+		Generation: 7,
 	}
 	MarkInvalidSpec(cr, "url is required")
 
@@ -96,7 +96,7 @@ func TestMarkInvalidSpec(t *testing.T) {
 
 func TestMarkError(t *testing.T) {
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{Generation: 11},
+		Generation: 11,
 	}
 	MarkError(cr, "ProviderError", "rate limited")
 

@@ -1,6 +1,6 @@
 module github.com/SlashNephy/mackerel-operator
 
-go 1.26.10
+go 1.27.5
 
 require (
 	github.com/mackerelio/mackerel-client-go v0.49.0

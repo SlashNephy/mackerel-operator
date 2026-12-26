@@ -8,7 +8,6 @@ import (
 	"github.com/SlashNephy/mackerel-operator/internal/monitor"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 const defaultMethod = "GET"
@@ -23,10 +22,8 @@ func TestExternalMonitorSourceBuildsDesiredMonitor(t *testing.T) {
 	certificationCritical := 5
 	containsString := "ok"
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: "default",
-			Name:      "api-health",
-		},
+		Namespace: "default",
+		Name:      "api-health",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			Name:                            "API health check",
 			Service:                         "my-service",
@@ -116,10 +113,8 @@ func TestExternalMonitorSourceRejectsNilCR(t *testing.T) {
 
 func TestExternalMonitorSourceDefaultsNameAndMethod(t *testing.T) {
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: "default",
-			Name:      "api-health",
-		},
+		Namespace: "default",
+		Name:      "api-health",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL: "https://api.example.com/healthz",
 		},
@@ -140,10 +135,8 @@ func TestExternalMonitorSourceDefaultsNameAndMethod(t *testing.T) {
 
 func TestExternalMonitorSourceRejectsInvalidHashLength(t *testing.T) {
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: "default",
-			Name:      "api-health",
-		},
+		Namespace: "default",
+		Name:      "api-health",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL: "https://api.example.com/healthz",
 		},
@@ -160,7 +153,7 @@ func TestExternalMonitorSourceMapsRemainingFields(t *testing.T) {
 	t.Parallel()
 
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "api-health"},
+		Namespace: "default", Name: "api-health",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL:                         "https://api.example.com/healthz",
 			IsMute:                      true,
@@ -211,7 +204,7 @@ func TestExternalMonitorSourceNormalisesMaxCheckAttempts(t *testing.T) {
 			t.Parallel()
 
 			cr := &mackerelv1alpha1.ExternalMonitor{
-				ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "api-health"},
+				Namespace: "default", Name: "api-health",
 				Spec: mackerelv1alpha1.ExternalMonitorSpec{
 					URL:              "https://api.example.com/healthz",
 					MaxCheckAttempts: tt.spec,
@@ -233,7 +226,7 @@ func TestExternalMonitorSourceLeavesHeadersUnmanagedWhenAbsent(t *testing.T) {
 	// creates. A CR that says nothing about headers must not erase it, so the
 	// desired state carries nil rather than an empty list.
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "api-health"},
+		Namespace: "default", Name: "api-health",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL: "https://api.example.com/healthz",
 		},
@@ -252,7 +245,7 @@ func TestExternalMonitorSourceKeepsExplicitEmptyHeaders(t *testing.T) {
 	// An explicit empty list is the way to say "remove every header", so it
 	// must survive as a non-nil empty slice all the way to the provider.
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "api-health"},
+		Namespace: "default", Name: "api-health",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL:     "https://api.example.com/healthz",
 			Headers: new([]mackerelv1alpha1.HeaderField{}),
@@ -271,7 +264,7 @@ func TestExternalMonitorSourceLeavesDualstackUnset(t *testing.T) {
 	t.Parallel()
 
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "api-health"},
+		Namespace: "default", Name: "api-health",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL: "https://api.example.com/healthz",
 		},
@@ -347,7 +340,7 @@ func TestExternalMonitorSourceResolvesHeaderValues(t *testing.T) {
 			t.Parallel()
 
 			cr := &mackerelv1alpha1.ExternalMonitor{
-				ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "api-health"},
+				Namespace: "default", Name: "api-health",
 				Spec: mackerelv1alpha1.ExternalMonitorSpec{
 					URL:     "https://api.example.com/healthz",
 					Headers: &tt.headers,
@@ -372,7 +365,7 @@ func TestExternalMonitorSourceHashesResolvedHeaderValues(t *testing.T) {
 	t.Parallel()
 
 	cr := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "api-health"},
+		Namespace: "default", Name: "api-health",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL: "https://api.example.com/healthz",
 			Headers: new([]mackerelv1alpha1.HeaderField{{

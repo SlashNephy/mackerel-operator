@@ -9,7 +9,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -22,11 +21,9 @@ import (
 
 func secretBackedExternalMonitor(finalizers ...string) *mackerelv1alpha1.ExternalMonitor {
 	return &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:       "api-health",
-			Namespace:  "default",
-			Finalizers: finalizers,
-		},
+		Name:       "api-health",
+		Namespace:  "default",
+		Finalizers: finalizers,
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL: "https://example.com/healthz",
 			Headers: new([]mackerelv1alpha1.HeaderField{{
@@ -46,8 +43,8 @@ func TestExternalMonitorReconciler_ReconcileResolvesSecretBackedHeader(t *testin
 	scheme := newExternalMonitorTestScheme(t)
 	cr := secretBackedExternalMonitor()
 	secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "api-credentials", Namespace: "default"},
-		Data:       map[string][]byte{"token": []byte("Bearer token")},
+		Name: "api-credentials", Namespace: "default",
+		Data: map[string][]byte{"token": []byte("Bearer token")},
 	}
 	k8sClient := fake.NewClientBuilder().
 		WithScheme(scheme).
@@ -65,7 +62,7 @@ func TestExternalMonitorReconciler_ReconcileResolvesSecretBackedHeader(t *testin
 	}
 
 	_, err := reconciler.Reconcile(ctx, reconcile.Request{
-		NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+		Name: "api-health", Namespace: "default",
 	})
 
 	require.NoError(t, err)
@@ -93,8 +90,8 @@ func TestExternalMonitorReconciler_ReconcileBlocksOnUnresolvableHeader(t *testin
 		{
 			name: "secret lacks the referenced key",
 			secret: &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{Name: "api-credentials", Namespace: "default"},
-				Data:       map[string][]byte{"other": []byte("Bearer token")},
+				Name: "api-credentials", Namespace: "default",
+				Data: map[string][]byte{"other": []byte("Bearer token")},
 			},
 		},
 	}
@@ -126,7 +123,7 @@ func TestExternalMonitorReconciler_ReconcileBlocksOnUnresolvableHeader(t *testin
 			}
 
 			result, err := reconciler.Reconcile(ctx, reconcile.Request{
-				NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+				Name: "api-health", Namespace: "default",
 			})
 
 			// Retrying cannot help, so the reconciliation reports no error and
@@ -153,8 +150,8 @@ func TestExternalMonitorReconciler_ReconcileUpdatesRotatedSecretValue(t *testing
 	scheme := newExternalMonitorTestScheme(t)
 	cr := secretBackedExternalMonitor()
 	secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "api-credentials", Namespace: "default"},
-		Data:       map[string][]byte{"token": []byte("Bearer rotated")},
+		Name: "api-credentials", Namespace: "default",
+		Data: map[string][]byte{"token": []byte("Bearer rotated")},
 	}
 	k8sClient := fake.NewClientBuilder().
 		WithScheme(scheme).
@@ -185,7 +182,7 @@ func TestExternalMonitorReconciler_ReconcileUpdatesRotatedSecretValue(t *testing
 	}
 
 	_, err = reconciler.Reconcile(ctx, reconcile.Request{
-		NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+		Name: "api-health", Namespace: "default",
 	})
 
 	require.NoError(t, err)
@@ -228,7 +225,7 @@ func TestExternalMonitorReconciler_ReconcileDeletesMonitorWhenSecretIsAlreadyGon
 	require.NoError(t, k8sClient.Delete(ctx, cr))
 
 	_, err := reconciler.Reconcile(ctx, reconcile.Request{
-		NamespacedName: types.NamespacedName{Name: "api-health", Namespace: "default"},
+		Name: "api-health", Namespace: "default",
 	})
 
 	require.NoError(t, err)
@@ -244,7 +241,7 @@ func TestExternalMonitorReconciler_ExternalMonitorsForSecret(t *testing.T) {
 	otherNamespace := secretBackedExternalMonitor()
 	otherNamespace.Namespace = "other"
 	inline := &mackerelv1alpha1.ExternalMonitor{
-		ObjectMeta: metav1.ObjectMeta{Name: "inline", Namespace: "default"},
+		Name: "inline", Namespace: "default",
 		Spec: mackerelv1alpha1.ExternalMonitorSpec{
 			URL:     "https://example.com/healthz",
 			Headers: new([]mackerelv1alpha1.HeaderField{{Name: "X-Request-Source", Value: new("mackerel-operator")}}),
@@ -260,10 +257,10 @@ func TestExternalMonitorReconciler_ExternalMonitorsForSecret(t *testing.T) {
 	reconciler := &ExternalMonitorReconciler{Client: k8sClient, Scheme: scheme}
 
 	requests := reconciler.externalMonitorsForSecret(ctx, &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "api-credentials", Namespace: "default"},
+		Name: "api-credentials", Namespace: "default",
 	})
 
 	assert.Equal(t, []reconcile.Request{{
-		NamespacedName: types.NamespacedName{Namespace: "default", Name: "api-health"},
+		Namespace: "default", Name: "api-health",
 	}}, requests)
 }
