@@ -38,6 +38,10 @@ linters:
   exclusions:
     generated: lax
     rules:
+      # Literal values keep test cases readable.
+      - linters:
+          - goconst
+        path: _test\.go$
       - linters:
           - lll
         path: api/*
