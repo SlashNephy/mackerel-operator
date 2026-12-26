@@ -1,62 +1,103 @@
 # mackerel-operator
 
-`mackerel-operator` manages Mackerel resources from Kubernetes. It ships as a
-Helm chart with two independent components.
+`mackerel-operator` manages [Mackerel](https://mackerel.io) resources from Kubernetes.
+It ships as a Helm chart with two independent components:
 
-## Features
+- **ExternalMonitor controller**: synchronizes `ExternalMonitor` resources with Mackerel external (HTTP/HTTPS) monitors, repairs drift, and never overwrites or deletes monitors it does not own.
+- **mackerel-container-agent injector** (optional): adds mackerel-container-agent to labeled Pods as a native sidecar.
 
-### ExternalMonitor controller
-
-- Synchronizes namespaced `ExternalMonitor` resources across the cluster with
-  Mackerel HTTP/HTTPS external monitors.
-- Manages every external monitor setting, including request headers, request
-  body, check attempts, redirects, certificate checks, mute state, and the IP
-  version (`dualstack`).
-- Reads header values from Secrets in the same namespace and re-syncs when a
-  Secret rotates.
-- Adopts an existing monitor with the same name when its settings match the CR.
-- Reports the result through the `Ready` condition (`Synced`, `InvalidSpec`,
-  `OwnershipLost`, `SecretNotFound`, `SecretError`) and shows the monitor ID in
-  `kubectl get externalmonitors`.
-- Supports `--policy=upsert-only` and `--policy=sync`. See
-  [Deletion Policy](#deletion-policy).
-- Reads the Mackerel API key from `MACKEREL_APIKEY`.
-- Stores ownership metadata in the Mackerel monitor memo:
-
-```text
-<!-- heritage=mackerel-operator,resource=externalmonitor/default/api-health,owner=prod,hash=deadbee -->
-```
-
-### mackerel-container-agent injector
-
-- Injects mackerel-container-agent into labeled Pods as a native sidecar via a
-  `MutatingAdmissionPolicy`. See
-  [Injecting mackerel-container-agent](#injecting-mackerel-container-agent).
+The design is described in [docs/spec.md](https://github.com/SlashNephy/mackerel-operator/blob/main/docs/spec.md).
 
 ## Requirements
 
-| Component | Kubernetes | Why |
-|---|---|---|
-| ExternalMonitor controller | 1.25 or later | The CRD validates specs with CEL rules (`x-kubernetes-validations`). Kubernetes 1.24 drops these rules silently, so invalid specs are accepted. |
-| mackerel-container-agent injector | 1.36 or later | It is a `MutatingAdmissionPolicy`. |
+| Component | Kubernetes |
+|---|---|
+| ExternalMonitor controller | 1.25 or later |
+| mackerel-container-agent injector | 1.36 or later |
 
-The injector is disabled by default (`agentInjector.enabled: false`), so the
-chart installs on 1.25 or later as long as it stays disabled.
+The injector is disabled by default, so the chart installs on 1.25 or later as long as it stays disabled.
 
-## Example
+## Installation
+
+Create a Secret that contains the Mackerel API key:
+
+```bash
+kubectl create namespace mackerel-operator-system
+kubectl create secret generic mackerel-api-key \
+  --namespace mackerel-operator-system \
+  --from-literal=apiKey=...
+```
+
+Install the chart from the Helm repository:
+
+```bash
+helm repo add mackerel-operator https://slashnephy.github.io/mackerel-operator
+helm install mackerel-operator mackerel-operator/mackerel-operator \
+  --namespace mackerel-operator-system
+```
+
+Then create an `ExternalMonitor`:
 
 ```yaml
 apiVersion: mackerel.starry.blue/v1alpha1
 kind: ExternalMonitor
 metadata:
   name: api-health
-  namespace: app
-
+  namespace: default
 spec:
   name: API health check
   service: my-service
   url: https://api.example.com/healthz
-  method: GET
+  expectedStatusCode: 200
+  maxCheckAttempts: 3
+```
+
+Check the result:
+
+```bash
+kubectl get externalmonitors --all-namespaces
+```
+
+If `READY` is `False`, the `Ready` condition holds the [reason](#troubleshooting).
+
+## Configuration
+
+The main chart values are listed below.
+See [values.yaml](https://github.com/SlashNephy/mackerel-operator/blob/main/charts/mackerel-operator/values.yaml) for all of them.
+
+| Value | Default | Description |
+|---|---|---|
+| `mackerel.apiKeySecret.name` | `mackerel-api-key` | Secret that contains the Mackerel API key |
+| `mackerel.apiKeySecret.key` | `apiKey` | Key in that Secret |
+| `policy` | `upsert-only` | What happens to a monitor when its CR is deleted. See [Deletion policy](#deletion-policy) |
+| `ownerID` | `default` | Identifies this installation. Use a different value for each cluster that shares a Mackerel organization, and do not change it afterwards |
+| `secretWatch.disabled` | `false` | Stops watching Secrets. See [Header values from a Secret](#header-values-from-a-secret) |
+| `agentInjector.enabled` | `false` | Enables the [agent injector](#injecting-mackerel-container-agent) |
+
+### Deletion policy
+
+- `upsert-only` creates and updates monitors, and keeps them in Mackerel when the CR is deleted.
+- `sync` also deletes the monitor when the CR is deleted, but only if this installation owns it.
+
+## Using ExternalMonitor
+
+This example sets most of the fields:
+
+```yaml
+apiVersion: mackerel.starry.blue/v1alpha1
+kind: ExternalMonitor
+metadata:
+  name: graphql-health
+  namespace: default
+spec:
+  name: GraphQL health check
+  service: my-service
+  url: https://api.example.com/graphql
+  method: POST
+  headers:
+    - name: Content-Type
+      value: application/json
+  requestBody: '{"query":"{ health }"}'
   notificationInterval: 10
   expectedStatusCode: 200
   containsString: ok
@@ -69,53 +110,23 @@ spec:
   followRedirect: true
   skipCertificateVerification: false
   maxCheckAttempts: 3
-  dualstack: ipv4
-  headers:
-    - name: X-Request-Source
-      value: mackerel-operator
+  dualstack: ipv4 # ipv4, ipv6, or auto (IPv6 first, then IPv4)
   memo: Check the connection to the API.
 ```
 
-`requestBody` is omitted above because the example uses `method: GET`. It applies
-to monitors that send a payload:
+The [field reference](https://github.com/SlashNephy/mackerel-operator/blob/main/docs/spec.md#22-spec) lists the defaults and the validation rules.
 
-```yaml
-spec:
-  url: https://api.example.com/graphql
-  method: POST
-  headers:
-    - name: Content-Type
-      value: application/json
-  requestBody: '{"query":"{ health }"}'
-```
+The CR is the source of truth.
+A change made in the Mackerel web UI, including muting, is reverted within about a minute, and an omitted field is reset to its default.
+There are two exceptions:
 
-`dualstack` selects the IP version used to reach the URL: `ipv4` (no IPv6
-retry), `ipv6` (no IPv4 retry), or `auto` (IPv6 first, then IPv4). Omitting the
-field behaves as `ipv4`, which is what Mackerel applies to a monitor that never
-set it.
-
-### How `headers` handles being unset
-
-`headers` is the one field where "omitted" and "empty" mean different things.
-
-- **Omitted.** The operator does not manage headers at all. It neither writes
-  nor reconciles them, so whatever Mackerel holds stays. This matters because
-  Mackerel adds `Cache-Control: no-cache` to every external monitor it creates,
-  which stops a CDN or reverse proxy from answering the check with a cached
-  `200`.
-- **`headers: []`.** Remove every header, including that default.
-- **A non-empty list.** The operator owns the headers and replaces whatever is
-  live with exactly the list in the CR.
-
-Every other field in the spec resets to its default when omitted. `headers` is
-the exception because the default it would otherwise destroy exists to keep the
-monitor honest.
+- `headers` is not managed when it is omitted. Mackerel adds `Cache-Control: no-cache` to new monitors, and the operator leaves it in place. Set `headers: []` to remove every header.
+- `memo` is written only when the monitor is created. After that, edit it in Mackerel; the operator maintains only its ownership marker at the end of the memo.
 
 ### Header values from a Secret
 
-A header value written as `value` is stored in plain text in the CR and in etcd,
-and the Mackerel API returns it unmasked. Read credentials from a Secret
-instead:
+A header `value` is stored in plain text in the CR.
+Read credentials from a Secret in the same namespace instead:
 
 ```yaml
 spec:
@@ -127,62 +138,142 @@ spec:
           key: token
 ```
 
-Exactly one of `value` and `valueFrom` must be set on a header; the API server
-rejects a header that sets both or neither.
+The operator watches the referenced Secrets and updates the monitor when one is rotated.
+Mackerel still stores the resolved value and returns it unmasked to anyone with API access.
 
-The Secret must live in the same namespace as the `ExternalMonitor`. The
-operator watches the referenced Secrets, so rotating one triggers a
-reconciliation that pushes the new value to Mackerel. While a referenced Secret
-or key is missing, the monitor is left untouched and the CR reports
-`Ready=False` with reason `SecretNotFound`, rather than being written with a
-partial header set.
+By default, the operator can read Secrets in every namespace.
+To avoid that, set `secretWatch.disabled=true`: the chart then grants no Secret permissions, and rotated values are picked up by the periodic resync, normally within a minute.
+Grant `get` on each referenced Secret yourself:
 
-Note that this protects the value at rest in the cluster only. Mackerel stores
-and returns the resolved value like any other header value, so anyone with
-access to the Mackerel API can still read it.
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mackerel-operator-secrets
+  namespace: default
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [api-credentials]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mackerel-operator-secrets
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mackerel-operator-secrets
+subjects:
+  - kind: ServiceAccount
+    name: mackerel-operator # for a release named mackerel-operator
+    namespace: mackerel-operator-system
+```
 
-By default, the operator watches Secret metadata across the cluster and needs
-`get`, `list` and `watch` permissions. Values are read on demand through APIReader.
+### Adopting an existing monitor
 
-### Disabling Secret watches
+If Mackerel already has a monitor with the same name as the CR, the operator adopts it only when every setting matches.
+Otherwise, it leaves the monitor untouched and reports `OwnershipLost`.
+To adopt it, set the fields in the CR to the values that Mackerel currently holds, and change them after the CR becomes `Ready`.
 
-Use `--disable-secret-watch` (Helm: `secretWatch.disabled=true`) to omit Secret
-metadata informers. The default retains cluster-wide Secret watches.
-Secret-backed headers still refresh through direct API reads during the periodic
-requeue, normally within one minute after a successful reconciliation.
+### Troubleshooting
 
-With watches disabled, the Helm chart grants no Secret permissions. If headers
-reference Secrets, add namespace-local Roles and RoleBindings granting `get` only
-for the referenced Secret names using `resourceNames`. No Secret permissions are
-needed when no headers reference Secrets. The API key injected through
-`mackerel.apiKeySecret` does not require Secret permissions for the operator.
+| `Ready` reason | What to do |
+|---|---|
+| `Synced` | Nothing. The monitor matches the CR |
+| `OwnershipLost` | The monitor belongs to another installation or CR, or it cannot be [adopted](#adopting-an-existing-monitor) because its settings differ |
+| `SecretNotFound` | Create the Secret or the key that a header refers to. The monitor is left untouched until then |
+| `SecretError` | Allow the operator to read the Secret |
+| `ProviderError` | Read the message. A request to Mackerel failed, or several monitors have the same name |
+| `InvalidSpec` | Read the message and fix the spec |
 
-### Upgrading from a version without `isMute`, `followRedirect`, `skipCertificateVerification`, `maxCheckAttempts`, `requestBody`, or `headers`
+## Injecting mackerel-container-agent
 
-These six fields are now fully managed by the operator. **Before upgrading**, check every `ExternalMonitor` in the cluster and set each of these fields in the CR to reflect the value you rely on, whether that value was set in the Mackerel web UI, via the API, or by another tool. After the upgrade, the operator becomes the sole source of truth for these fields; any value set outside the CR is replaced on the next reconcile.
+The chart can inject [mackerel-container-agent](https://github.com/mackerelio/mackerel-container-agent) into Pods with a `MutatingAdmissionPolicy`.
+The operator itself is not involved, so Pod creation does not depend on it.
 
-The most disruptive case is `isMute`. A monitor that was muted in the Mackerel web UI will be **unmuted automatically** on the first reconcile after the upgrade unless you add `isMute: true` to the CR before upgrading. Unmuting can cause alerts to fire immediately if the monitor is in a failing state.
+1. Enable the injector:
 
-The other change to be aware of is monitor adoption. Before this release, the operator would adopt a name-matched, marker-less Mackerel monitor (one created in the UI before the operator was set up) even if that monitor had a non-default `maxCheckAttempts`, custom headers, or any of the other new fields. After the upgrade, the operator requires the CR to spell out those field values exactly. If the monitor's current values do not match the CR's defaults (for example `maxCheckAttempts` is 2 in Mackerel but the CR omits the field, so the operator defaults it to 1), the adoption path will report `OwnershipLost` instead of adopting the monitor. Resolve this by setting the field explicitly in the CR to match what Mackerel currently holds, applying the CR, and then letting the operator adopt and manage the monitor normally.
+   ```bash
+   helm upgrade mackerel-operator mackerel-operator/mackerel-operator \
+     --namespace mackerel-operator-system \
+     --reset-then-reuse-values \
+     --set agentInjector.enabled=true
+   ```
 
-### Upgrading from a version without `dualstack`
+2. Bind the ClusterRole of the chart to the ServiceAccount of the workload, so that the agent can read metrics from the kubelet:
 
-`dualstack` is now managed by the operator as well, and it behaves differently from the six fields above: Mackerel **keeps** the stored value when the key is absent from a request, so earlier versions of the operator never touched it. From this release the operator writes the field on every create and update, sending `ipv4` when the CR omits it.
+   ```yaml
+   apiVersion: rbac.authorization.k8s.io/v1
+   kind: ClusterRoleBinding
+   metadata:
+     name: my-app-mackerel-agent
+   roleRef:
+     apiGroup: rbac.authorization.k8s.io
+     kind: ClusterRole
+     name: mackerel-operator-agent # for a release named mackerel-operator
+   subjects:
+     - kind: ServiceAccount
+       name: my-app
+       namespace: app
+   ```
 
-**Before upgrading**, add `dualstack` to any `ExternalMonitor` whose monitor was switched to IPv6 or auto in the Mackerel web UI. Otherwise the next reconcile resets that monitor to IPv4, and a URL that only resolves over IPv6 starts failing its check.
+   The role grants `get` on `nodes/pods`, `nodes/stats`, and `nodes/spec` for every node, and every container in the Pod shares the token.
+   Bind it only to ServiceAccounts of Pods that run the agent.
 
-Adding the field does not change the desired-state hash of an `ExternalMonitor` that omits it, so unlike the `maxCheckAttempts` default this upgrade does not by itself cause an Update on every resource. Monitor adoption follows the same rule as the other fields: a name-matched, marker-less monitor set to IPv6 is only adopted if the CR spells out `dualstack: ipv6`.
+3. Create a Secret with the API key in the namespace of the Pod, and label and annotate the Pod template:
 
-### Restoring `Cache-Control: no-cache` after 0.2.0
+   ```yaml
+   spec:
+     template:
+       metadata:
+         labels:
+           agent.mackerel.starry.blue/inject: "true"
+         annotations:
+           agent.mackerel.starry.blue/apikey-secret-name: mackerel-agent-api-key
+           agent.mackerel.starry.blue/roles: "my-service:app"
+   ```
 
-Version 0.2.0 sent an explicit empty header list for any `ExternalMonitor` that
-did not declare `headers`, which removed the `Cache-Control: no-cache` that
-Mackerel had added when the monitor was created. Upgrading past 0.2.0 stops the
-deletion, but it does not put the header back: Mackerel only injects it when the
-monitor is created, and the operator no longer touches headers a CR does not
-declare.
+4. Roll out the workload. Only newly created Pods are injected.
 
-If a monitor lost the header while running 0.2.0, restore it explicitly:
+| Key | Kind | Required | Description |
+|---|---|---|---|
+| `agent.mackerel.starry.blue/inject` | Label | Yes | `"true"` opts the Pod in |
+| `agent.mackerel.starry.blue/apikey-secret-name` | Annotation | Yes | Secret that contains the API key. Nothing is injected without this annotation |
+| `agent.mackerel.starry.blue/apikey-secret-key` | Annotation | No | Key in that Secret. Defaults to `MACKEREL_APIKEY` |
+| `agent.mackerel.starry.blue/roles` | Annotation | No | Passed as `MACKEREL_ROLES` |
+| `agent.mackerel.starry.blue/config-configmap-name` | Annotation | No | ConfigMap whose `mackerel-agent.conf` is used as the agent configuration |
+
+If the Secret or the key is missing, the app container still starts and only the agent fails.
+The injected container satisfies the `restricted` Pod Security Standard by default; override `agentInjector.securityContext` to change it.
+
+## Upgrading
+
+Helm does not upgrade CRDs, so apply the CRD of the new version before upgrading the chart:
+
+```bash
+VERSION=<new chart version>
+kubectl apply --server-side --force-conflicts -f "https://raw.githubusercontent.com/SlashNephy/mackerel-operator/mackerel-operator-${VERSION}/charts/mackerel-operator/crds/mackerel.starry.blue_externalmonitors.yaml"
+helm repo update mackerel-operator
+helm upgrade mackerel-operator mackerel-operator/mackerel-operator \
+  --namespace mackerel-operator-system \
+  --version "$VERSION" \
+  --reset-then-reuse-values
+```
+
+Some versions made the operator manage additional fields.
+If you upgrade across one of them, copy the values you rely on into the CR **before** upgrading, because the first reconcile overwrites values set elsewhere.
+
+| Upgrading from | Newly managed fields | What happens if the CR omits them |
+|---|---|---|
+| Earlier than 0.2.0 | `isMute`, `followRedirect`, `skipCertificateVerification`, `maxCheckAttempts`, `requestBody`, `headers` | They are reset to their defaults, except `headers`, which 0.3.0 and later leave alone. A monitor muted in the web UI is **unmuted**, which can fire alerts immediately |
+| Earlier than 0.3.0 | `dualstack` | The monitor is reset to IPv4. A URL that resolves only over IPv6 starts failing |
+
+Version 0.2.0 also removed the `Cache-Control: no-cache` header, which Mackerel adds by default, from monitors whose CR omits `headers`.
+Later versions do not restore it.
+If a monitor lost it, add it to the CR:
 
 ```yaml
 spec:
@@ -191,145 +282,31 @@ spec:
       value: no-cache
 ```
 
-To check which monitors are affected, look for external monitors with no headers
-in the Mackerel web UI or via `GET /api/v0/monitors`.
-
 ## Development
 
+The toolchain (Go, golangci-lint, Helm, kind, and Kubebuilder) is pinned in [mise.toml](https://github.com/SlashNephy/mackerel-operator/blob/main/mise.toml).
+
 ```bash
-mise exec -- make generate manifests
-mise exec -- go test ./...
+mise install
 ```
 
-## Running Locally
+| Command | Description |
+|---|---|
+| `make build` | Build the manager binary |
+| `make generate manifests` | Regenerate the DeepCopy code, CRD, and RBAC manifests |
+| `make lint` | Run golangci-lint |
+| `make test` | Run the unit tests and the envtest suites |
+| `make test-e2e` | Run the e2e tests on a kind cluster |
+| `make help` | List every target |
+
+After changing the CRD, also copy it from `config/crd/bases/` to `charts/mackerel-operator/crds/`.
+
+To run the operator against the current kubeconfig context:
 
 ```bash
 export MACKEREL_APIKEY=...
-mise exec -- make install
-mise exec -- go run ./cmd/main.go --policy=upsert-only --owner-id=default --hash-length=7
+make install
+go run ./cmd/main.go --policy=upsert-only --owner-id=dev
 ```
 
-## Installing With Helm
-
-Add the chart repository:
-
-```bash
-helm repo add mackerel-operator https://slashnephy.github.io/mackerel-operator
-helm repo update
-```
-
-Create a Secret that contains the Mackerel API key:
-
-```bash
-kubectl create namespace mackerel-operator-system
-kubectl create secret generic mackerel-api-key \
-  --namespace mackerel-operator-system \
-  --from-literal=apiKey=...
-```
-
-Install the chart:
-
-```bash
-helm install mackerel-operator mackerel-operator/mackerel-operator \
-  --namespace mackerel-operator-system \
-  --create-namespace
-```
-
-The chart installs the `ExternalMonitor` CRD from `charts/mackerel-operator/crds/`.
-The image tag defaults to the chart's `appVersion`. Set `policy`, `ownerID`, and
-`hashLength` in the values to change the corresponding operator flags.
-The release workflow publishes `ghcr.io/slashnephy/mackerel-operator:<chart version>`
-and `ghcr.io/slashnephy/mackerel-operator:latest` to GHCR.
-
-## Injecting mackerel-container-agent
-
-The chart can inject [mackerel-container-agent](https://github.com/mackerelio/mackerel-container-agent)
-into Pods as a native sidecar. It is a `MutatingAdmissionPolicy`, so the
-operator itself is not involved and Pod creation does not depend on it.
-It requires Kubernetes 1.36 or later; installing with it enabled on an older
-cluster fails. Offline rendering such as `helm template` checks `--kube-version`
-instead.
-
-```bash
-helm upgrade --install mackerel-operator mackerel-operator/mackerel-operator \
-  --namespace mackerel-operator-system \
-  --set agentInjector.enabled=true
-```
-
-The agent reads metrics from the kubelet, so bind the chart's ClusterRole
-(`mackerel-operator-agent` for a release named `mackerel-operator`) to the
-ServiceAccount of each workload. The role grants `get` on `nodes/pods`,
-`nodes/stats`, and `nodes/spec` for every node, and every container in the Pod
-shares the ServiceAccount token. Bind it only to ServiceAccounts used by Pods
-that run the agent.
-
-```yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  name: my-app-mackerel-agent
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: mackerel-operator-agent
-subjects:
-  - kind: ServiceAccount
-    name: my-app
-    namespace: app
-```
-
-Put the agent's API key in a Secret in the Pod's namespace, then label and
-annotate the Pod template:
-
-```yaml
-spec:
-  template:
-    metadata:
-      labels:
-        agent.mackerel.starry.blue/inject: "true"
-      annotations:
-        agent.mackerel.starry.blue/apikey-secret-name: mackerel-agent-api-key
-        agent.mackerel.starry.blue/roles: "my-service:app"
-```
-
-| Key | Kind | Required | Meaning |
-|---|---|---|---|
-| `agent.mackerel.starry.blue/inject` | label | yes | `"true"` opts the Pod in. |
-| `agent.mackerel.starry.blue/apikey-secret-name` | annotation | yes | Secret holding the API key. Nothing is injected without it. |
-| `agent.mackerel.starry.blue/apikey-secret-key` | annotation | no | Key in that Secret. Defaults to `MACKEREL_APIKEY`. |
-| `agent.mackerel.starry.blue/roles` | annotation | no | Passed as `MACKEREL_ROLES`. |
-| `agent.mackerel.starry.blue/config-configmap-name` | annotation | no | ConfigMap whose `mackerel-agent.conf` is used as the agent config. |
-
-The annotation is required, but the Secret it names does not have to exist:
-if the Secret or key is missing, the app container still starts and only the
-agent fails. Only newly created Pods are
-injected, so roll out existing workloads after enabling it.
-
-The injected container runs as UID 65532 with a securityContext that satisfies
-the `restricted` Pod Security Standard, so it can be used in namespaces that
-enforce it, and with a read-only root filesystem. `/var/tmp` is an injected
-`emptyDir` (`TMPDIR` points there for plugins). Override
-`agentInjector.securityContext` to change it.
-
-## Publishing Helm Chart With GitHub Pages
-
-This repository includes `.github/workflows/release-chart.yml`, which uses
-`helm/chart-releaser-action` to publish `charts/mackerel-operator` as a Helm
-repository on GitHub Pages and also copies `README.md` to the published
-`index.md`.
-
-One-time repository setup on GitHub:
-
-1. Create and push an empty `gh-pages` branch.
-2. Open repository Settings > Pages.
-3. Set the publishing source to the `gh-pages` branch and the `/ (root)` folder.
-
-After that, every push to `main` runs the chart release workflow. When
-`charts/mackerel-operator/Chart.yaml` version changes, the workflow packages the
-chart, creates or updates the GitHub Release, refreshes the Pages index, and
-updates the top page by syncing `README.md` to `index.md`.
-
-## Deletion Policy
-
-- `upsert-only` creates and updates Mackerel monitors but does not delete them when CRDs are deleted.
-- `sync` deletes only monitors whose ownership marker matches the current operator owner and source resource.
+The release process is described in [docs/spec.md](https://github.com/SlashNephy/mackerel-operator/blob/main/docs/spec.md#8-compatibility-testing-release).
