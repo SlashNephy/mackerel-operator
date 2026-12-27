@@ -1,0 +1,17 @@
+apiVersion: mackerel.starry.blue/v1alpha1
+kind: ExpressionMonitor
+metadata:
+  labels:
+    app.kubernetes.io/name: mackerel-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: web-load-average
+spec:
+  name: Average load of the web servers
+  expression: avg(roleSlots(my-service:web, loadavg5))
+  operator: ">"
+  warning: "5.5"
+  critical: 10
+  evaluateBackwardMinutes: 2
+  notificationInterval: 60
+  isMute: false
+  memo: Managed by Kubernetes

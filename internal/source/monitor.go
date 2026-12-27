@@ -45,6 +45,40 @@ func QuerySettings(cr *mackerelv1alpha1.QueryMonitor) (monitor.QuerySettings, er
 	}, nil
 }
 
+// ExpressionSettings converts the spec of an ExpressionMonitor.
+func ExpressionSettings(cr *mackerelv1alpha1.ExpressionMonitor) (monitor.ExpressionSettings, error) {
+	threshold, err := thresholdSettings(&cr.Spec.ThresholdSpec)
+	if err != nil {
+		return monitor.ExpressionSettings{}, err
+	}
+
+	return monitor.ExpressionSettings{
+		CommonSettings:          commonSettings(cr, &cr.Spec.MonitorSpec),
+		Threshold:               threshold,
+		Expression:              cr.Spec.Expression,
+		EvaluateBackwardMinutes: cr.Spec.EvaluateBackwardMinutes,
+	}, nil
+}
+
+// ServiceMetricSettings converts the spec of a ServiceMetricMonitor.
+func ServiceMetricSettings(cr *mackerelv1alpha1.ServiceMetricMonitor) (monitor.ServiceMetricSettings, error) {
+	threshold, err := thresholdSettings(&cr.Spec.ThresholdSpec)
+	if err != nil {
+		return monitor.ServiceMetricSettings{}, err
+	}
+
+	return monitor.ServiceMetricSettings{
+		CommonSettings:          commonSettings(cr, &cr.Spec.MonitorSpec),
+		Threshold:               threshold,
+		Service:                 cr.Spec.Service,
+		Metric:                  cr.Spec.Metric,
+		Duration:                cr.Spec.Duration,
+		MaxCheckAttempts:        cr.Spec.MaxCheckAttempts,
+		MissingDurationWarning:  cr.Spec.MissingDurationWarning,
+		MissingDurationCritical: cr.Spec.MissingDurationCritical,
+	}, nil
+}
+
 func commonSettings(cr metav1.Object, spec *mackerelv1alpha1.MonitorSpec) monitor.CommonSettings {
 	name := spec.Name
 	if name == "" {

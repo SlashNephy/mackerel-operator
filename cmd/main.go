@@ -226,6 +226,12 @@ func main() {
 	}
 	for kind, reconciler := range map[string]interface{ SetupWithManager(ctrl.Manager) error }{
 		"QueryMonitor": controller.NewQueryMonitorReconciler(reconcilerOptions, mackerelProvider.QueryMonitors()),
+		"ExpressionMonitor": controller.NewExpressionMonitorReconciler(
+			reconcilerOptions, mackerelProvider.ExpressionMonitors(),
+		),
+		"ServiceMetricMonitor": controller.NewServiceMetricMonitorReconciler(
+			reconcilerOptions, mackerelProvider.ServiceMetricMonitors(),
+		),
 	} {
 		if err := reconciler.SetupWithManager(mgr); err != nil {
 			setupLog.Error(err, "Failed to create controller", "controller", kind)

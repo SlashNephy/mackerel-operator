@@ -73,11 +73,91 @@ func queryMonitorTest() settingsKindTest {
 	}
 }
 
+func expressionMonitorTest() settingsKindTest {
+	return settingsKindTest{
+		name: "ExpressionMonitor",
+		newReconciler: func(o ReconcilerOptions, p *provider.MackerelProvider) reconcile.Reconciler {
+			return NewExpressionMonitorReconciler(o, p.ExpressionMonitors())
+		},
+		minimal: &mackerelv1alpha1.ExpressionMonitor{
+			Name: "example", Namespace: "default",
+			Spec: mackerelv1alpha1.ExpressionMonitorSpec{
+				Expression: "avg(role(app:web, loadavg5))", Operator: ">", Critical: new(resource.MustParse("10")),
+				// Set by the default of the CRD.
+				EvaluateBackwardMinutes: 2,
+			},
+		},
+		wantMinimal: map[string]any{
+			"type": "expression", "name": "default/example", "isMute": false,
+			"expression": "avg(role(app:web, loadavg5))", "operator": ">", "critical": 10.0,
+			"evaluateBackwardMinutes": 2.0,
+		},
+		full: &mackerelv1alpha1.ExpressionMonitor{
+			Name: "example", Namespace: "default",
+			Spec: mackerelv1alpha1.ExpressionMonitorSpec{
+				Name: "Load average", Memo: "human memo", IsMute: true, NotificationInterval: new(60),
+				Expression: "avg(role(app:web, loadavg5))", Operator: ">",
+				Warning: new(resource.MustParse("5.5")), Critical: new(resource.MustParse("10")),
+				EvaluateBackwardMinutes: 10,
+			},
+		},
+		wantFull: map[string]any{
+			"type": "expression", "name": "Load average", "isMute": true, "notificationInterval": 60.0,
+			"expression": "avg(role(app:web, loadavg5))", "operator": ">", "warning": 5.5, "critical": 10.0,
+			"evaluateBackwardMinutes": 10.0,
+		},
+		drift:         map[string]any{"expression": "max(role(app:web, loadavg5))"},
+		minimalMarker: "<!-- heritage=mackerel-operator,resource=expressionmonitor/default/example,owner=prod,hash=3a77736 -->",
+	}
+}
+
+func serviceMetricMonitorTest() settingsKindTest {
+	return settingsKindTest{
+		name: "ServiceMetricMonitor",
+		newReconciler: func(o ReconcilerOptions, p *provider.MackerelProvider) reconcile.Reconciler {
+			return NewServiceMetricMonitorReconciler(o, p.ServiceMetricMonitors())
+		},
+		minimal: &mackerelv1alpha1.ServiceMetricMonitor{
+			Name: "example", Namespace: "default",
+			Spec: mackerelv1alpha1.ServiceMetricMonitorSpec{
+				Service: "app", Metric: "requests.count", Operator: "<", Duration: 1,
+				MissingDurationCritical: new(30),
+				// Set by the default of the CRD.
+				MaxCheckAttempts: 1,
+			},
+		},
+		wantMinimal: map[string]any{
+			"type": "service", "name": "default/example", "isMute": false,
+			"service": "app", "metric": "requests.count", "operator": "<", "duration": 1.0,
+			"missingDurationCritical": 30.0, "maxCheckAttempts": 1.0,
+		},
+		full: &mackerelv1alpha1.ServiceMetricMonitor{
+			Name: "example", Namespace: "default",
+			Spec: mackerelv1alpha1.ServiceMetricMonitorSpec{
+				Name: "Requests", Memo: "human memo", IsMute: true, NotificationInterval: new(60),
+				Service: "app", Metric: "requests.count", Operator: "<", Duration: 5,
+				Warning: new(resource.MustParse("100")), Critical: new(resource.MustParse("10")),
+				MaxCheckAttempts: 3, MissingDurationWarning: new(10), MissingDurationCritical: new(20),
+			},
+		},
+		wantFull: map[string]any{
+			"type": "service", "name": "Requests", "isMute": true, "notificationInterval": 60.0,
+			"service": "app", "metric": "requests.count", "operator": "<", "duration": 5.0,
+			"warning": 100.0, "critical": 10.0, "maxCheckAttempts": 3.0,
+			"missingDurationWarning": 10.0, "missingDurationCritical": 20.0,
+		},
+		drift:         map[string]any{"missingDurationCritical": 60.0},
+		minimalMarker: "<!-- heritage=mackerel-operator,resource=servicemetricmonitor/default/example,owner=prod,hash=372ecef -->",
+	}
+}
+
 func TestSettingsReconciler(t *testing.T) {
 	t.Parallel()
 
 	tests := []settingsKindTest{
 		queryMonitorTest(),
+		expressionMonitorTest(),
+		serviceMetricMonitorTest(),
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
