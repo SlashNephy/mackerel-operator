@@ -83,9 +83,14 @@ spec:
                 maxLength: 1900
                 type: string
               metric:
-                description: metric is the name of the service metric.
+                description: metric is the name of the service metric. It cannot be
+                  changed later.
                 minLength: 1
                 type: string
+                x-kubernetes-validations:
+                - message: metric cannot be changed, because Mackerel does not allow
+                    it; create another resource instead
+                  rule: self == oldSelf
               missingDurationCritical:
                 description: |-
                   missingDurationCritical is the time in minutes without a new point after

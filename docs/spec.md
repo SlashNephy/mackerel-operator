@@ -164,7 +164,7 @@ A missing-duration threshold alone is enough, so a CR can monitor only whether t
 | Field | Type | When omitted | Validation | Meaning |
 |---|---|---|---|---|
 | `service` | string | Required | Not empty | Existing service in Mackerel |
-| `metric` | string | Required | Not empty | Service metric name |
+| `metric` | string | Required | Not empty, immutable | Service metric name |
 | `duration` | int | Required | 1–10 | Number of latest points to average |
 | `maxCheckAttempts` | int | `1` | 1–10 | Consecutive failures before an alert |
 | `missingDurationWarning`, `missingDurationCritical` | int | Unset | 10–10080, multiple of 10 | Minutes without a new point before an alert |
@@ -487,7 +487,7 @@ Verified against the live API while the fields were being implemented (August an
 - **Header order and name casing are preserved** as sent.
 - **`null` is the same as an absent key** for `warning` and `critical`.
 - **`evaluateBackwardMinutes` is absent from the response when it was never set**, and is reported when it is set to the default. A query monitor without it uses 0, and an expression monitor 2.
-- **The `query` of a query monitor cannot be changed.** An update that changes it is answered with 400 and `cannot change target.`
+- **The `query` of a query monitor and the `metric` of a service metric monitor cannot be changed.** An update that changes one is answered with 400 and `cannot change target.`
 - **Unknown keys are accepted** and are missing from the response, so a successful write does not show that a field is supported.
 - **`maxCheckAttempts` is always reported**, as `1` when it was never set.
 - **An unset `dualstack` is absent from the response** rather than reported as `ipv4`. When it is set, both the list and the single-monitor endpoints report it.

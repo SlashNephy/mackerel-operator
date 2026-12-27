@@ -30,9 +30,10 @@ type ServiceMetricMonitorSpec struct {
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
 	Service string `json:"service"`
-	// metric is the name of the service metric.
+	// metric is the name of the service metric. It cannot be changed later.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="metric cannot be changed, because Mackerel does not allow it; create another resource instead"
 	Metric string `json:"metric"`
 	// duration is the number of latest points to average.
 	// +kubebuilder:validation:Required
