@@ -23,14 +23,13 @@ It has four goals.
 
 **Out of scope**
 
-- Mackerel monitor types without a Kind in §2
 - Generating monitors from other resources, such as Ingress or HTTPRoute annotations
 - Reading the operator's own Mackerel API key through the Kubernetes API (it is passed as an environment variable, §5)
 - Creating the Secrets and RBAC bindings that injected agents need in each workload namespace (§4.4)
 
 **Trust model**
 
-`ExternalMonitor` is namespaced, but every CR is synchronized to the same Mackerel organization with the same API key.
+The monitor Kinds are namespaced, but every CR is synchronized to the same Mackerel organization with the same API key.
 The operator does not isolate tenants from each other, so CR authors are assumed to be trusted.
 Secret references are limited to the namespace of the CR (§2.4).
 
@@ -41,13 +40,22 @@ Secret references are limited to the namespace of the CR (§2.4).
 | Item | Value |
 |---|---|
 | API group | `mackerel.starry.blue/v1alpha1` |
-| Kind | `ExternalMonitor` |
-| Resource | `externalmonitors` |
 | Scope | Namespaced |
 
-One CR corresponds to one Mackerel external monitor.
+One CR corresponds to one Mackerel monitor.
+Each monitor type has a Kind of its own, because Mackerel does not allow the type of a monitor to change and every type has different required fields.
 
-### 2.2 spec
+| Kind | Resource | Type in the Mackerel API | Fields |
+|---|---|---|---|
+| `ExternalMonitor` | `externalmonitors` | `external` | §2.2–§2.4 |
+| `QueryMonitor` | `querymonitors` | `query` | §2.5 |
+| `ExpressionMonitor` | `expressionmonitors` | `expression` | §2.5 |
+| `ServiceMetricMonitor` | `servicemetricmonitors` | `service` | §2.5 |
+| `HostMetricMonitor` | `hostmetricmonitors` | `host` | §2.5 |
+| `ConnectivityMonitor` | `connectivitymonitors` | `connectivity` | §2.5 |
+| `AnomalyDetectionMonitor` | `anomalydetectionmonitors` | `anomalyDetection` | §2.5 |
+
+### 2.2 `ExternalMonitor` spec
 
 Field names follow the Mackerel API, except `name`, which defaults to a value derived from the CR.
 
@@ -114,8 +122,7 @@ Mackerel stores the resolved value and returns it unmasked to anyone with API ac
 
 ### 2.5 Other monitor Kinds
 
-Each of the other monitor types has a Kind of its own, because Mackerel does not allow the type of a monitor to change and every type has different required fields.
-§3 applies to them as it does to `ExternalMonitor`, except for the parts about headers and Secrets.
+§3 applies to these Kinds as it does to `ExternalMonitor`, except for the parts about headers and Secrets.
 
 **Common fields**
 
@@ -280,9 +287,9 @@ Requiring a match means that adoption never changes what is being monitored.
 
 ### 3.5 Managed fields and drift
 
-Every field in §2.2 is compared with the live monitor and written on update, with two exceptions: `memo` (§3.1) and an omitted `headers` (§2.3).
+Every spec field in §2 is compared with the live monitor and written on update, except `memo` (§3.1), an omitted `headers` (§2.3), and an omitted `trainingPeriodFrom` (§2.5).
 An update first gets the live monitor and overwrites the managed fields on that copy, so a field that `mackerel-client-go` knows but the CRD does not manage would be preserved.
-There is currently no such setting: the CRD covers every external monitor setting of `mackerel-client-go` v0.49.0.
+There is currently no such setting: the CRDs cover every monitor setting of `mackerel-client-go` v0.49.0.
 
 The desired and actual representations of the same state must compare as equal.
 Otherwise, the operator would issue an update on every resync.
