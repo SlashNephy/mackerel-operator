@@ -183,7 +183,7 @@ A role is written without a space after the colon, although Mackerel shows it wi
 
 | Field | Type | When omitted | Validation | Meaning |
 |---|---|---|---|---|
-| `metric` | string | Required | Not empty | Host metric name, such as `cpu%` |
+| `metric` | string | Required | Not empty, immutable | Host metric name, such as `cpu%` |
 | `duration` | int | Required | 1–10 | Number of latest points to average |
 | `maxCheckAttempts` | int | `1` | 1–10 | Consecutive failures before an alert |
 
@@ -514,8 +514,7 @@ Verified against the live API while the fields were being implemented (August an
 - **`evaluateBackwardMinutes` is absent from the response when it was never set**, and is reported when it is set to the default. A query monitor without it uses 0, and an expression monitor 2.
 - **`scopes` and `excludeScopes` do not keep their order**, and a role is returned as `service: role`. An unknown service or role is answered with 400, and a duplicate with 500.
 - **`alertStatusOnGone` keeps its stored value when it is absent from an update**, unlike the other fields, so the operator always writes it.
-- **The `query` of a query monitor cannot be changed.** An update that changes it is answered with 400 and `cannot change target.`
-- **The `query` of a query monitor and the `metric` of a service metric monitor cannot be changed.** An update that changes one is answered with 400 and `cannot change target.`
+- **The `query` of a query monitor and the `metric` of a service or host metric monitor cannot be changed.** An update that changes one is answered with 400 and `cannot change target.`
 - **Unknown keys are accepted** and are missing from the response, so a successful write does not show that a field is supported.
 - **`maxCheckAttempts` is always reported**, as `1` when it was never set.
 - **An unset `dualstack` is absent from the response** rather than reported as `ipv4`. When it is set, both the list and the single-monitor endpoints report it.

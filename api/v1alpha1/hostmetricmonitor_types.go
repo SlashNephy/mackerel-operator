@@ -28,8 +28,10 @@ type HostMetricMonitorSpec struct {
 	ScopeSpec     `json:",inline"`
 
 	// metric is the name of the host metric, such as "cpu%" or "custom.foo.bar".
+	// It cannot be changed later.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="metric cannot be changed, because Mackerel does not allow it; create another resource instead"
 	Metric string `json:"metric"`
 	// duration is the number of latest points to average.
 	// +kubebuilder:validation:Required

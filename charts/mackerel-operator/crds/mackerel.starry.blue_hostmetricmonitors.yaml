@@ -90,10 +90,15 @@ spec:
                 maxLength: 1900
                 type: string
               metric:
-                description: metric is the name of the host metric, such as "cpu%"
-                  or "custom.foo.bar".
+                description: |-
+                  metric is the name of the host metric, such as "cpu%" or "custom.foo.bar".
+                  It cannot be changed later.
                 minLength: 1
                 type: string
+                x-kubernetes-validations:
+                - message: metric cannot be changed, because Mackerel does not allow
+                    it; create another resource instead
+                  rule: self == oldSelf
               name:
                 description: |-
                   name is the name of the monitor in Mackerel. It defaults to

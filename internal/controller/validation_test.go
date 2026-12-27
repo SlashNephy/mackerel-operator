@@ -72,5 +72,6 @@ var _ = Describe("Monitor validation", func() {
 		Entry("query", "QueryMonitor", `{query: up, operator: "<", critical: 1}`, "query"),
 		Entry("metric of a service", "ServiceMetricMonitor",
 			`{service: app, metric: m, operator: ">", duration: 1, critical: 1}`, "metric"),
+		Entry("metric of a host", "HostMetricMonitor", `{metric: m, operator: ">", duration: 1, critical: 1}`, "metric"),
 	)
 })
