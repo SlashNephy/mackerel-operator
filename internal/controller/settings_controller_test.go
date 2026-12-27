@@ -1,0 +1,185 @@
+package controller
+
+import (
+	"context"
+	"maps"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
+
+	mackerelv1alpha1 "github.com/SlashNephy/mackerel-operator/api/v1alpha1"
+	"github.com/SlashNephy/mackerel-operator/internal/provider"
+	operatorstatus "github.com/SlashNephy/mackerel-operator/internal/status"
+)
+
+// settingsKindTest describes one Kind. Every Kind goes through the same life
+// cycle against the fake API.
+type settingsKindTest struct {
+	name          string
+	newReconciler func(ReconcilerOptions, *provider.MackerelProvider) reconcile.Reconciler
+	// minimal sets only the required fields, and full sets every field. Both have
+	// to use the name "example" and the namespace "default".
+	minimal, full monitorObject
+	// wantMinimal and wantFull are the monitors stored by the API, without the
+	// keys id and memo.
+	wantMinimal, wantFull map[string]any
+	// drift is written over the stored monitor to simulate an edit in the web UI.
+	drift map[string]any
+	// minimalMarker is the ownership marker of minimal. Its hash must stay the
+	// same across releases, because a changed hash updates every monitor on
+	// upgrade.
+	minimalMarker string
+}
+
+func queryMonitorTest() settingsKindTest {
+	return settingsKindTest{
+		name: "QueryMonitor",
+		newReconciler: func(o ReconcilerOptions, p *provider.MackerelProvider) reconcile.Reconciler {
+			return NewQueryMonitorReconciler(o, p.QueryMonitors())
+		},
+		minimal: &mackerelv1alpha1.QueryMonitor{
+			Name: "example", Namespace: "default",
+			Spec: mackerelv1alpha1.QueryMonitorSpec{
+				Query: "up", Operator: "<", Critical: new(resource.MustParse("0")),
+			},
+		},
+		wantMinimal: map[string]any{
+			"type": "query", "name": "default/example", "isMute": false,
+			"query": "up", "legend": "", "operator": "<", "critical": 0.0, "evaluateBackwardMinutes": 0.0,
+		},
+		full: &mackerelv1alpha1.QueryMonitor{
+			Name: "example", Namespace: "default",
+			Spec: mackerelv1alpha1.QueryMonitorSpec{
+				Name: "Free space", Memo: "human memo", IsMute: true, NotificationInterval: new(60),
+				Query: "disk_free_bytes", Legend: "{{host}}", Operator: "<",
+				Warning: new(resource.MustParse("200G")), Critical: new(resource.MustParse("0.3")),
+				EvaluateBackwardMinutes: 5,
+			},
+		},
+		wantFull: map[string]any{
+			"type": "query", "name": "Free space", "isMute": true, "notificationInterval": 60.0,
+			"query": "disk_free_bytes", "legend": "{{host}}", "operator": "<",
+			"warning": 200000000000.0, "critical": 0.3, "evaluateBackwardMinutes": 5.0,
+		},
+		drift:         map[string]any{"critical": 0.5},
+		minimalMarker: "<!-- heritage=mackerel-operator,resource=querymonitor/default/example,owner=prod,hash=c3eb5e8 -->",
+	}
+}
+
+func TestSettingsReconciler(t *testing.T) {
+	t.Parallel()
+
+	tests := []settingsKindTest{
+		queryMonitorTest(),
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			t.Run("minimal", func(t *testing.T) {
+				t.Parallel()
+				api := testMonitorLifecycle(t, tt, tt.minimal, tt.wantMinimal)
+				assert.Equal(t, tt.minimalMarker, api.firstMemo)
+			})
+			t.Run("full", func(t *testing.T) {
+				t.Parallel()
+				api := testMonitorLifecycle(t, tt, tt.full, tt.wantFull)
+				assert.Contains(t, api.firstMemo, "human memo\n<!-- heritage=mackerel-operator,")
+			})
+			t.Run("ignores monitors of other types", func(t *testing.T) {
+				t.Parallel()
+				testOtherTypeIsIgnored(t, tt)
+			})
+		})
+	}
+}
+
+func testMonitorLifecycle(t *testing.T, tt settingsKindTest, cr monitorObject, want map[string]any) *fakeMackerel {
+	t.Helper()
+
+	ctx := context.Background()
+	api, mackerelProvider := newFakeMackerel(t)
+	k8sClient, reconciler := newSettingsTestReconciler(t, tt, cr, mackerelProvider)
+	request := reconcile.Request{NamespacedName: client.ObjectKeyFromObject(cr)}
+
+	_, err := reconciler.Reconcile(ctx, request)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"POST"}, api.writes)
+	assert.Equal(t, want, storedSettings(t, api, "mon-1"))
+
+	synced := cr.DeepCopyObject().(monitorObject)
+	require.NoError(t, k8sClient.Get(ctx, client.ObjectKeyFromObject(cr), synced))
+	assert.Equal(t, "mon-1", synced.GetMonitorStatus().MonitorID)
+	assert.Len(t, synced.GetFinalizers(), 1)
+	ready := meta.FindStatusCondition(synced.GetMonitorStatus().Conditions, operatorstatus.ConditionReady)
+	require.NotNil(t, ready)
+	assert.Equal(t, metav1.ConditionTrue, ready.Status, ready.Message)
+
+	_, err = reconciler.Reconcile(ctx, request)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"POST"}, api.writes, "a monitor in sync must not be written")
+
+	maps.Copy(api.monitors["mon-1"], tt.drift)
+	_, err = reconciler.Reconcile(ctx, request)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"POST", "PUT"}, api.writes)
+	assert.Equal(t, want, storedSettings(t, api, "mon-1"))
+
+	require.NoError(t, k8sClient.Delete(ctx, synced))
+	_, err = reconciler.Reconcile(ctx, request)
+	require.NoError(t, err)
+	assert.Empty(t, api.monitors)
+	assert.True(t, client.IgnoreNotFound(k8sClient.Get(ctx, client.ObjectKeyFromObject(cr), synced)) == nil)
+	return api
+}
+
+func testOtherTypeIsIgnored(t *testing.T, tt settingsKindTest) {
+	t.Helper()
+
+	api, mackerelProvider := newFakeMackerel(t)
+	other := map[string]any{
+		"id": "other", "type": "external", "name": "default/example", "url": "https://example.com",
+	}
+	api.monitors["other"] = maps.Clone(other)
+	_, reconciler := newSettingsTestReconciler(t, tt, tt.minimal, mackerelProvider)
+
+	_, err := reconciler.Reconcile(context.Background(), reconcile.Request{NamespacedName: client.ObjectKeyFromObject(tt.minimal)})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"POST"}, api.writes)
+	assert.Equal(t, other, api.monitors["other"])
+}
+
+func newSettingsTestReconciler(
+	t *testing.T, tt settingsKindTest, cr monitorObject, mackerelProvider *provider.MackerelProvider,
+) (client.Client, reconcile.Reconciler) {
+	t.Helper()
+
+	cr = cr.DeepCopyObject().(monitorObject)
+	scheme := newExternalMonitorTestScheme(t)
+	k8sClient := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(cr).
+		WithStatusSubresource(cr).
+		Build()
+	return k8sClient, tt.newReconciler(ReconcilerOptions{
+		Client: k8sClient, Scheme: scheme, OwnerID: "prod", Policy: "sync", HashLength: 7,
+	}, mackerelProvider)
+}
+
+func storedSettings(t *testing.T, api *fakeMackerel, id string) map[string]any {
+	t.Helper()
+
+	require.Contains(t, api.monitors, id)
+	settings := maps.Clone(api.monitors[id])
+	delete(settings, "id")
+	delete(settings, "memo")
+	return settings
+}

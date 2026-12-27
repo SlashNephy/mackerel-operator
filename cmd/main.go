@@ -208,18 +208,29 @@ func main() {
 		os.Exit(1)
 	}
 
+	reconcilerOptions := controller.ReconcilerOptions{
+		Client:     mgr.GetClient(),
+		APIReader:  mgr.GetAPIReader(),
+		Scheme:     mgr.GetScheme(),
+		OwnerID:    ownerID,
+		Policy:     policy,
+		HashLength: hashLength,
+	}
 	if err := (&controller.ExternalMonitorReconciler{
-		Client:             mgr.GetClient(),
-		APIReader:          mgr.GetAPIReader(),
-		Scheme:             mgr.GetScheme(),
+		ReconcilerOptions:  reconcilerOptions,
 		Provider:           mackerelProvider,
-		OwnerID:            ownerID,
-		Policy:             policy,
-		HashLength:         hashLength,
 		DisableSecretWatch: disableSecretWatch,
 	}).SetupWithManager(ctx, mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "ExternalMonitor")
 		os.Exit(1)
+	}
+	for kind, reconciler := range map[string]interface{ SetupWithManager(ctrl.Manager) error }{
+		"QueryMonitor": controller.NewQueryMonitorReconciler(reconcilerOptions, mackerelProvider.QueryMonitors()),
+	} {
+		if err := reconciler.SetupWithManager(mgr); err != nil {
+			setupLog.Error(err, "Failed to create controller", "controller", kind)
+			os.Exit(1)
+		}
 	}
 	// +kubebuilder:scaffold:builder
 

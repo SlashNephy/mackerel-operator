@@ -1,0 +1,18 @@
+apiVersion: mackerel.starry.blue/v1alpha1
+kind: QueryMonitor
+metadata:
+  labels:
+    app.kubernetes.io/name: mackerel-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: http-error-rate
+spec:
+  name: HTTP error rate
+  query: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))
+  legend: error rate
+  operator: ">"
+  warning: "0.01"
+  critical: "0.05"
+  evaluateBackwardMinutes: 2
+  notificationInterval: 60
+  isMute: false
+  memo: Managed by Kubernetes

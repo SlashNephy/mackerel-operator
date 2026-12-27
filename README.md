@@ -299,7 +299,8 @@ mise install
 | `make test-e2e` | Run the e2e tests on a kind cluster |
 | `make help` | List every target |
 
-After changing the CRD, also copy it from `config/crd/bases/` to `charts/mackerel-operator/crds/`.
+`make manifests` also copies the CRDs to `charts/mackerel-operator/crds/`.
+After adding a Kind, update the RBAC rules in `charts/mackerel-operator/templates/rbac.yaml` by hand.
 
 To run the operator against the current kubeconfig context:
 

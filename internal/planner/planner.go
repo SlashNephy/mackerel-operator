@@ -36,6 +36,13 @@ func Plan(input PlanInput) Decision {
 	return decide(input.Desired, input.Actual, actualMatchesDesired)
 }
 
+// PlanSettings decides what to do with a monitor of any other type.
+func PlanSettings[S monitor.Settings[S]](desired monitor.DesiredMonitor[S], actual *monitor.LiveMonitor[S]) Decision {
+	return decide(desired, actual, func(d monitor.DesiredMonitor[S], a monitor.LiveMonitor[S]) bool {
+		return d.Settings.InSync(a.Settings)
+	})
+}
+
 // decide holds the ownership rules shared by every monitor type. Only the
 // comparison of the settings, matches, depends on the type.
 func decide[D monitor.Desired, A monitor.Actual](desired D, actual *A, matches func(D, A) bool) Decision {

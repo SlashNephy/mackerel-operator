@@ -10,7 +10,7 @@ It is distributed as a Helm chart with two independent components.
 
 | Component | Implementation | Purpose |
 |---|---|---|
-| ExternalMonitor controller | A Kubebuilder / controller-runtime manager | Synchronizes `ExternalMonitor` resources with Mackerel external (HTTP/HTTPS) monitors |
+| Monitor controllers | A Kubebuilder / controller-runtime manager | Synchronize monitor resources, such as `ExternalMonitor`, with Mackerel monitors |
 | Agent injector | A `MutatingAdmissionPolicy` rendered by the chart (§4) | Injects mackerel-container-agent into labeled Pods as a native sidecar |
 
 The controller borrows its model from external-dns: the desired state comes from Kubernetes, the actual state comes from the provider, ownership metadata prevents conflicts, and a policy flag controls deletion.
@@ -23,7 +23,7 @@ It has four goals.
 
 **Out of scope**
 
-- Mackerel monitor types other than external monitors
+- Mackerel monitor types without a Kind in §2
 - Generating monitors from other resources, such as Ingress or HTTPRoute annotations
 - Reading the operator's own Mackerel API key through the Kubernetes API (it is passed as an environment variable, §5)
 - Creating the Secrets and RBAC bindings that injected agents need in each workload namespace (§4.4)
@@ -112,6 +112,45 @@ Excluding the backtick keeps the pattern writable as a Go raw string literal.
 This protects the value at rest in the cluster only.
 Mackerel stores the resolved value and returns it unmasked to anyone with API access.
 
+### 2.5 Other monitor Kinds
+
+Each of the other monitor types has a Kind of its own, because Mackerel does not allow the type of a monitor to change and every type has different required fields.
+§3 applies to them as it does to `ExternalMonitor`, except for the parts about headers and Secrets.
+
+**Common fields**
+
+| Field | Type | When omitted | Validation | Meaning |
+|---|---|---|---|---|
+| `name` | string | `<namespace>/<name>` of the CR | | Monitor name in Mackerel |
+| `memo` | string | Empty | ≤ 1900 characters | Memo written when the monitor is created (§3.1) |
+| `isMute` | bool | `false` | | Mute the monitor |
+| `notificationInterval` | int | Unset | ≥ 10 | Notification resend interval in minutes |
+
+**Thresholds**
+
+| Field | Type | When omitted | Validation | Meaning |
+|---|---|---|---|---|
+| `operator` | string | Required | `>`, `<` | Compares the observed value, on the left, with the thresholds |
+| `warning`, `critical` | quantity | Unset | At least one is required | Thresholds. `0` is a threshold and differs from an unset one |
+
+The thresholds are Kubernetes quantities, because Kubernetes API conventions discourage floating-point fields.
+`200G` and `1Ti` are valid, a decimal value has to be quoted (`"90.5"`), and values are rounded up to nine decimal places.
+They are converted to the nearest `float64` before they are hashed and compared, so `0.5` and `500m` are the same threshold.
+A CEL rule restricts the notation further than the pattern of a quantity, which accepts values that Kubernetes cannot parse, such as `1e1.5`.
+A stored CR with such a value would break the watch of its Kind.
+
+Fields marked as immutable cannot be changed in Mackerel after the monitor is created, so the CRD rejects the change.
+The operator does not recreate the monitor, because the new one would have another ID: notification groups and downtimes that refer to the old ID would no longer apply, and open alerts would be closed.
+To change such a field, create a CR with another name and delete the old one.
+
+**`QueryMonitor`** (`querymonitors`) has the common fields, the thresholds, and the following.
+
+| Field | Type | When omitted | Validation | Meaning |
+|---|---|---|---|---|
+| `query` | string | Required | Not empty, immutable | PromQL query |
+| `legend` | string | Empty | | Label of each series in the graph of an alert |
+| `evaluateBackwardMinutes` | int | `0` | 0–10 | Delay of the evaluation in minutes |
+
 ## 3. Reconcile
 
 ### 3.1 Ownership marker
@@ -125,7 +164,7 @@ Mackerel monitors have no labels, so ownership is recorded at the end of the mon
 | Key | Value |
 |---|---|
 | `heritage` | Always `mackerel-operator` |
-| `resource` | `externalmonitor/<namespace>/<name>` of the CR |
+| `resource` | `<kind>/<namespace>/<name>` of the CR, with the Kind in lowercase |
 | `owner` | `--owner-id`. Identifies the operator instance |
 | `hash` | SHA-256 of the desired state as JSON, shortened to `--hash-length` hex characters |
 
@@ -150,7 +189,7 @@ Mackerel limits a memo to 2048 characters.
 1. Fetch the CR. If it is being deleted, follow §3.6.
 2. Resolve the header values that come from Secrets (§2.4).
 3. Build the desired state and its hash.
-4. Add the finalizer `externalmonitor.mackerel.starry.blue/finalizer`.
+4. Add the finalizer `<kind>.mackerel.starry.blue/finalizer`, with the Kind in lowercase.
 5. Find the actual monitor (§3.3).
 6. Decide on an action (§3.4) and apply it.
 7. Update the status (§6) and requeue after one minute.
@@ -164,7 +203,7 @@ On a conflict, the CR is read again past the cache and the patch is retried.
 ### 3.3 Finding the monitor
 
 1. If `status.monitorID` is set, get that monitor. Any error other than "not found" stops the reconciliation.
-2. Otherwise, or if it is gone, list the external monitors. The first monitor that is owned (§3.1) wins.
+2. Otherwise, or if it is gone, list the monitors of the type of the CR. The first monitor that is owned (§3.1) wins.
 3. If none is owned, use the monitor whose name equals the desired name.
 
 If a second monitor with the desired name is found before an owned one, the lookup fails as ambiguous instead of guessing.
@@ -198,6 +237,7 @@ Otherwise, the operator would issue an update on every resync.
 | `maxCheckAttempts` | An unset value becomes `1` before hashing, because Mackerel always reports it |
 | `headers` | Sorted by name before hashing, and compared as a set, because Mackerel returns headers in the order they were sent |
 | `dualstack` | An unset value is treated as `ipv4` on both sides of the comparison and written explicitly as `ipv4` |
+| `evaluateBackwardMinutes` | A value that Mackerel does not report is read as the default of the type |
 
 `dualstack` has neither a CRD default nor a normalized value in the hash.
 Either one would change the hash of every existing CR and cause an update for each of them on upgrade.
@@ -334,7 +374,7 @@ Changing the hash length causes one update per monitor.
 
 **Permissions**
 
-The operator watches `ExternalMonitor` resources in all namespaces, so it uses a ClusterRole.
+The operator watches the monitor resources in all namespaces, so it uses a ClusterRole.
 Unless the Secret watch is disabled, the role also grants `get`, `list`, and `watch` on Secrets.
 With `secretWatch.disabled=true`, the chart grants no Secret permissions; users add a Role with `get` for each referenced Secret.
 
@@ -358,7 +398,7 @@ With `secretWatch.disabled=true`, the chart grants no Secret permissions; users 
 | `False` | `SecretError` | A referenced Secret cannot be read |
 | `False` | `ProviderError` | A Mackerel API request failed, or the lookup was ambiguous |
 
-`kubectl get externalmonitors` shows the URL, the monitor ID, and the `Ready` status.
+`kubectl get externalmonitors` shows the URL, the monitor ID, and the `Ready` status. The other Kinds have no URL, neither here nor in the status.
 The operator records no Kubernetes Events and exposes only the standard controller-runtime metrics.
 
 ## 7. Implementation structure
@@ -378,7 +418,9 @@ A new field passes through every layer: the CRD type, both models, the source co
 
 The flow in §3 does not depend on the monitor type.
 A `monitorAdapter` supplies what does: the desired state, the comparison, the provider calls, and the status fields that only one Kind has.
-`ExternalMonitor` is the only adapter so far.
+`ExternalMonitor` has an adapter of its own.
+The other Kinds share `settingsAdapter`: the source and the provider convert the CR and the live monitor into the same settings type, so that two monitors in sync are equal.
+Such a Kind consists of the CRD type, the settings type, one conversion in `internal/source`, one in `internal/provider`, and a constructor in `internal/controller`.
 
 ## 8. Compatibility, testing, release
 
@@ -390,15 +432,17 @@ A `monitorAdapter` supplies what does: the desired state, the comparison, the pr
 **Testing**
 
 - **Unit tests** cover the hash, marker, source, planner, provider conversion, and status. The reconciler is tested against a fake provider.
+- **The Kinds of §2.5** run through creation, resync, drift repair, and deletion against an in-memory Mackerel API that reproduces the normalization in §9.1.
 - **envtest** covers the CRD validation, the startup with and without the Secret watch, and the injector. The injector tests render the chart with `helm`, apply the policy to a real kube-apiserver, and check the specs of the created Pods, including in a `restricted` namespace.
 - **e2e** deploys the Kustomize manifests to kind and checks that the manager starts and serves metrics.
 - No automated test uses the real Mackerel API. Changes that depend on its behavior are verified by hand, and the results are recorded in §9.
 
 **Manifests**
 
-`make manifests` generates the CRD into `config/crd/bases/`.
-The copy in `charts/mackerel-operator/crds/` is not generated and must be updated by hand.
-Helm installs CRDs from `crds/` only on the first install and never upgrades them, so users apply the new CRD themselves on upgrade.
+`make manifests` generates the CRDs into `config/crd/bases/` and copies them to `charts/mackerel-operator/crds/`.
+The RBAC rules in the chart are not generated and must be updated by hand.
+Helm installs CRDs from `crds/` only on the first install and never upgrades them, so users apply the new CRDs themselves on upgrade.
+A controller whose CRD is not installed is disabled at startup, with a log message, so that the other Kinds keep working. The exception is `ExternalMonitor`, which is always required.
 
 **Release**
 
@@ -417,12 +461,16 @@ Renovate does not update the operator's own image (`renovate.json`), because a d
 
 ### 9.1 Mackerel API
 
-Verified against the live API while the fields were being implemented (August 2026).
+Verified against the live API while the fields were being implemented (August and December 2026).
 
 - **Updates are a full replacement for some fields only.** `isMute`, `followRedirect`, `skipCertificateVerification`, and `requestBody` are reset to their defaults when their key is absent from `PUT /api/v0/monitors/{id}`. `dualstack` keeps its stored value. The behavior of an absent key must be checked for each new field.
 - **`Cache-Control: no-cache` is added on creation** when `headers` is absent or `null`. On update, an absent or `null` `headers` preserves the live headers. Only `[]` clears them.
 - **Header values are returned unmasked** by both the list and the single-monitor endpoints, so they can be compared.
 - **Header order and name casing are preserved** as sent.
+- **`null` is the same as an absent key** for `warning` and `critical`.
+- **`evaluateBackwardMinutes` is absent from the response when it was never set**, and is reported when it is set to the default. A query monitor without it uses 0.
+- **The `query` of a query monitor cannot be changed.** An update that changes it is answered with 400 and `cannot change target.`
+- **Unknown keys are accepted** and are missing from the response, so a successful write does not show that a field is supported.
 - **`maxCheckAttempts` is always reported**, as `1` when it was never set.
 - **An unset `dualstack` is absent from the response** rather than reported as `ipv4`. When it is set, both the list and the single-monitor endpoints report it.
 

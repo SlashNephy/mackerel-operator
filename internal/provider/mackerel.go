@@ -28,7 +28,13 @@ func NewMackerelProvider(apiKey string) (*MackerelProvider, error) {
 		return nil, errEmptyAPIKey
 	}
 
-	return &MackerelProvider{client: mackerel.NewClient(apiKey)}, nil
+	return NewMackerelProviderWithClient(mackerel.NewClient(apiKey)), nil
+}
+
+// NewMackerelProviderWithClient returns a provider that uses an existing client,
+// for example one with another base URL.
+func NewMackerelProviderWithClient(client *mackerel.Client) *MackerelProvider {
+	return &MackerelProvider{client: client}
 }
 
 func (p *MackerelProvider) GetExternalMonitor(ctx context.Context, id string) (*monitor.ActualExternalMonitor, error) {
