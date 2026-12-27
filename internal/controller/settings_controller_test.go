@@ -223,6 +223,67 @@ func connectivityMonitorTest() settingsKindTest {
 	}
 }
 
+func anomalyDetectionMonitorTest() settingsKindTest {
+	return settingsKindTest{
+		name: "AnomalyDetectionMonitor",
+		newReconciler: func(o ReconcilerOptions, p *provider.MackerelProvider) reconcile.Reconciler {
+			return NewAnomalyDetectionMonitorReconciler(o, p.AnomalyDetectionMonitors())
+		},
+		minimal: &mackerelv1alpha1.AnomalyDetectionMonitor{
+			Name: "example", Namespace: "default",
+			Spec: mackerelv1alpha1.AnomalyDetectionMonitorSpec{
+				Scopes: []string{"alpha:web"}, WarningSensitivity: "insensitive",
+				// Set by the default of the CRD.
+				MaxCheckAttempts: 3,
+			},
+		},
+		wantMinimal: map[string]any{
+			"type": "anomalyDetection", "name": "default/example", "isMute": false,
+			"scopes": []any{"alpha: web"}, "warningSensitivity": "insensitive", "maxCheckAttempts": 3.0,
+		},
+		full: &mackerelv1alpha1.AnomalyDetectionMonitor{
+			Name: "example", Namespace: "default",
+			Spec: mackerelv1alpha1.AnomalyDetectionMonitorSpec{
+				Name: "Anomaly", Memo: "human memo", IsMute: true, NotificationInterval: new(60),
+				Scopes: []string{"beta:web", "alpha:web"}, WarningSensitivity: "sensitive",
+				CriticalSensitivity: "normal", MaxCheckAttempts: 5,
+				TrainingPeriodFrom: new(metav1.Unix(1700000000, 0)),
+			},
+		},
+		wantFull: map[string]any{
+			"type": "anomalyDetection", "name": "Anomaly", "isMute": true, "notificationInterval": 60.0,
+			"scopes": []any{"beta: web", "alpha: web"}, "warningSensitivity": "sensitive",
+			"criticalSensitivity": "normal", "maxCheckAttempts": 5.0, "trainingPeriodFrom": 1700000000.0,
+		},
+		drift:         map[string]any{"warningSensitivity": "normal"},
+		minimalMarker: "<!-- heritage=mackerel-operator,resource=anomalydetectionmonitor/default/example,owner=prod,hash=193e838 -->",
+	}
+}
+
+func TestAnomalyDetectionMonitor_KeepsUnmanagedTrainingPeriod(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	tt := anomalyDetectionMonitorTest()
+	api, mackerelProvider := newFakeMackerel(t)
+	_, reconciler := newSettingsTestReconciler(t, tt, tt.minimal, mackerelProvider)
+	request := reconcile.Request{NamespacedName: client.ObjectKeyFromObject(tt.minimal)}
+	_, err := reconciler.Reconcile(ctx, request)
+	require.NoError(t, err)
+
+	api.monitors["mon-1"]["trainingPeriodFrom"] = 1700000000
+	_, err = reconciler.Reconcile(ctx, request)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"POST"}, api.writes, "an unmanaged value is not drift")
+
+	api.monitors["mon-1"]["maxCheckAttempts"] = 9
+	_, err = reconciler.Reconcile(ctx, request)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"POST", "PUT"}, api.writes)
+	assert.InDelta(t, 3, api.monitors["mon-1"]["maxCheckAttempts"], 0)
+	assert.InDelta(t, 1700000000, api.monitors["mon-1"]["trainingPeriodFrom"], 0)
+}
+
 func TestSettingsReconciler(t *testing.T) {
 	t.Parallel()
 
@@ -232,6 +293,7 @@ func TestSettingsReconciler(t *testing.T) {
 		serviceMetricMonitorTest(),
 		hostMetricMonitorTest(),
 		connectivityMonitorTest(),
+		anomalyDetectionMonitorTest(),
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

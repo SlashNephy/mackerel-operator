@@ -193,6 +193,19 @@ A role is written without a space after the colon, although Mackerel shows it wi
 |---|---|---|---|---|
 | `alertStatusOnGone` | string | `CRITICAL` | `CRITICAL`, `WARNING` | Status of the alert when a host stops posting metrics |
 
+**`AnomalyDetectionMonitor`** (`anomalydetectionmonitors`) has the common fields and the following.
+At least one of the sensitivities is required.
+
+| Field | Type | When omitted | Validation | Meaning |
+|---|---|---|---|---|
+| `scopes` | []string | Required | Roles only, at least one, no duplicates | Roles (`my-service:web`) whose hosts are monitored |
+| `warningSensitivity`, `criticalSensitivity` | string | Unset | `insensitive`, `normal`, `sensitive` | Sensitivity for each alert status |
+| `maxCheckAttempts` | int | `3` | 1–10 | Consecutive failures before an alert |
+| `trainingPeriodFrom` | RFC 3339 time | Not managed | After 1970 | Time from which metrics are used for training |
+
+Mackerel accepts only one anomaly detection monitor per role, and rejects the creation of a second one.
+When the CR omits `trainingPeriodFrom`, the operator keeps the value in Mackerel, so a retraining started in the web UI survives an update.
+
 ## 3. Reconcile
 
 ### 3.1 Ownership marker
@@ -281,6 +294,7 @@ Otherwise, the operator would issue an update on every resync.
 | `dualstack` | An unset value is treated as `ipv4` on both sides of the comparison and written explicitly as `ipv4` |
 | `evaluateBackwardMinutes` | A value that Mackerel does not report is read as the default of the type |
 | `scopes`, `excludeScopes` | Compared as sets, and `service: role` equals `service:role` |
+| `trainingPeriodFrom` | Ignored while the CR omits it |
 
 `dualstack` has neither a CRD default nor a normalized value in the hash.
 Either one would change the hash of every existing CR and cause an update for each of them on upgrade.
@@ -514,6 +528,7 @@ Verified against the live API while the fields were being implemented (August an
 - **`evaluateBackwardMinutes` is absent from the response when it was never set**, and is reported when it is set to the default. A query monitor without it uses 0, and an expression monitor 2.
 - **`scopes` and `excludeScopes` do not keep their order**, and a role is returned as `service: role`. An unknown service or role is answered with 400, and a duplicate with 500.
 - **`alertStatusOnGone` keeps its stored value when it is absent from an update**, unlike the other fields, so the operator always writes it.
+- **`trainingPeriodFrom` is cleared when it is absent from an update**, so the operator sends the live value back while the CR omits it. A time in the future is answered with 400.
 - **The `query` of a query monitor and the `metric` of a service or host metric monitor cannot be changed.** An update that changes one is answered with 400 and `cannot change target.`
 - **Unknown keys are accepted** and are missing from the response, so a successful write does not show that a field is supported.
 - **`maxCheckAttempts` is always reported**, as `1` when it was never set.

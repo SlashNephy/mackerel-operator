@@ -8,6 +8,7 @@ resources:
 - bases/mackerel.starry.blue_servicemetricmonitors.yaml
 - bases/mackerel.starry.blue_hostmetricmonitors.yaml
 - bases/mackerel.starry.blue_connectivitymonitors.yaml
+- bases/mackerel.starry.blue_anomalydetectionmonitors.yaml
 # +kubebuilder:scaffold:crdkustomizeresource
 
 patches:

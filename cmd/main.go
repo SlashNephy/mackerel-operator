@@ -238,6 +238,9 @@ func main() {
 		"ConnectivityMonitor": controller.NewConnectivityMonitorReconciler(
 			reconcilerOptions, mackerelProvider.ConnectivityMonitors(),
 		),
+		"AnomalyDetectionMonitor": controller.NewAnomalyDetectionMonitorReconciler(
+			reconcilerOptions, mackerelProvider.AnomalyDetectionMonitors(),
+		),
 	} {
 		if err := reconciler.SetupWithManager(mgr); err != nil {
 			setupLog.Error(err, "Failed to create controller", "controller", kind)

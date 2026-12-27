@@ -6,4 +6,5 @@ resources:
 - mackerel_v1alpha1_servicemetricmonitor.yaml
 - mackerel_v1alpha1_hostmetricmonitor.yaml
 - mackerel_v1alpha1_connectivitymonitor.yaml
+- mackerel_v1alpha1_anomalydetectionmonitor.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

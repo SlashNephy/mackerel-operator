@@ -14,6 +14,7 @@ rules:
       - servicemetricmonitors
       - hostmetricmonitors
       - connectivitymonitors
+      - anomalydetectionmonitors
     verbs:
       - create
       - delete
@@ -31,6 +32,7 @@ rules:
       - servicemetricmonitors/finalizers
       - hostmetricmonitors/finalizers
       - connectivitymonitors/finalizers
+      - anomalydetectionmonitors/finalizers
     verbs:
       - update
   - apiGroups:
@@ -42,6 +44,7 @@ rules:
       - servicemetricmonitors/status
       - hostmetricmonitors/status
       - connectivitymonitors/status
+      - anomalydetectionmonitors/status
     verbs:
       - get
       - patch
