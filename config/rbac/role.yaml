@@ -15,8 +15,10 @@ rules:
 - apiGroups:
   - mackerel.starry.blue
   resources:
+  - connectivitymonitors
   - expressionmonitors
   - externalmonitors
+  - hostmetricmonitors
   - querymonitors
   - servicemetricmonitors
   verbs:
@@ -30,8 +32,10 @@ rules:
 - apiGroups:
   - mackerel.starry.blue
   resources:
+  - connectivitymonitors/finalizers
   - expressionmonitors/finalizers
   - externalmonitors/finalizers
+  - hostmetricmonitors/finalizers
   - querymonitors/finalizers
   - servicemetricmonitors/finalizers
   verbs:
@@ -39,8 +43,10 @@ rules:
 - apiGroups:
   - mackerel.starry.blue
   resources:
+  - connectivitymonitors/status
   - expressionmonitors/status
   - externalmonitors/status
+  - hostmetricmonitors/status
   - querymonitors/status
   - servicemetricmonitors/status
   verbs:

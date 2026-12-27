@@ -169,6 +169,30 @@ A missing-duration threshold alone is enough, so a CR can monitor only whether t
 | `maxCheckAttempts` | int | `1` | 1–10 | Consecutive failures before an alert |
 | `missingDurationWarning`, `missingDurationCritical` | int | Unset | 10–10080, multiple of 10 | Minutes without a new point before an alert |
 
+**Scopes**
+
+| Field | Type | When omitted | Validation | Meaning |
+|---|---|---|---|---|
+| `scopes` | []string | All hosts | No duplicates | Services (`my-service`) and roles (`my-service:web`) whose hosts are monitored |
+| `excludeScopes` | []string | None | No duplicates | Services and roles whose hosts are not monitored |
+
+The services and roles have to exist in Mackerel.
+A role is written without a space after the colon, although Mackerel shows it with one, so that a set cannot contain the same role in two spellings.
+
+**`HostMetricMonitor`** (`hostmetricmonitors`) has the common fields, the thresholds, the scopes, and the following.
+
+| Field | Type | When omitted | Validation | Meaning |
+|---|---|---|---|---|
+| `metric` | string | Required | Not empty, immutable | Host metric name, such as `cpu%` |
+| `duration` | int | Required | 1–10 | Number of latest points to average |
+| `maxCheckAttempts` | int | `1` | 1–10 | Consecutive failures before an alert |
+
+**`ConnectivityMonitor`** (`connectivitymonitors`) has the common fields, the scopes, and the following.
+
+| Field | Type | When omitted | Validation | Meaning |
+|---|---|---|---|---|
+| `alertStatusOnGone` | string | `CRITICAL` | `CRITICAL`, `WARNING` | Status of the alert when a host stops posting metrics |
+
 ## 3. Reconcile
 
 ### 3.1 Ownership marker
@@ -256,6 +280,7 @@ Otherwise, the operator would issue an update on every resync.
 | `headers` | Sorted by name before hashing, and compared as a set, because Mackerel returns headers in the order they were sent |
 | `dualstack` | An unset value is treated as `ipv4` on both sides of the comparison and written explicitly as `ipv4` |
 | `evaluateBackwardMinutes` | A value that Mackerel does not report is read as the default of the type |
+| `scopes`, `excludeScopes` | Compared as sets, and `service: role` equals `service:role` |
 
 `dualstack` has neither a CRD default nor a normalized value in the hash.
 Either one would change the hash of every existing CR and cause an update for each of them on upgrade.
@@ -487,7 +512,9 @@ Verified against the live API while the fields were being implemented (August an
 - **Header order and name casing are preserved** as sent.
 - **`null` is the same as an absent key** for `warning` and `critical`.
 - **`evaluateBackwardMinutes` is absent from the response when it was never set**, and is reported when it is set to the default. A query monitor without it uses 0, and an expression monitor 2.
-- **The `query` of a query monitor and the `metric` of a service metric monitor cannot be changed.** An update that changes one is answered with 400 and `cannot change target.`
+- **`scopes` and `excludeScopes` do not keep their order**, and a role is returned as `service: role`. An unknown service or role is answered with 400, and a duplicate with 500.
+- **`alertStatusOnGone` keeps its stored value when it is absent from an update**, unlike the other fields, so the operator always writes it.
+- **The `query` of a query monitor and the `metric` of a service or host metric monitor cannot be changed.** An update that changes one is answered with 400 and `cannot change target.`
 - **Unknown keys are accepted** and are missing from the response, so a successful write does not show that a field is supported.
 - **`maxCheckAttempts` is always reported**, as `1` when it was never set.
 - **An unset `dualstack` is absent from the response** rather than reported as `ipv4`. When it is set, both the list and the single-monitor endpoints report it.

@@ -151,6 +151,78 @@ func serviceMetricMonitorTest() settingsKindTest {
 	}
 }
 
+func hostMetricMonitorTest() settingsKindTest {
+	return settingsKindTest{
+		name: "HostMetricMonitor",
+		newReconciler: func(o ReconcilerOptions, p *provider.MackerelProvider) reconcile.Reconciler {
+			return NewHostMetricMonitorReconciler(o, p.HostMetricMonitors())
+		},
+		minimal: &mackerelv1alpha1.HostMetricMonitor{
+			Name: "example", Namespace: "default",
+			Spec: mackerelv1alpha1.HostMetricMonitorSpec{
+				Metric: "cpu%", Operator: ">", Critical: new(resource.MustParse("90")), Duration: 3,
+				// Set by the default of the CRD.
+				MaxCheckAttempts: 1,
+			},
+		},
+		wantMinimal: map[string]any{
+			"type": "host", "name": "default/example", "isMute": false,
+			"metric": "cpu%", "operator": ">", "critical": 90.0, "duration": 3.0, "maxCheckAttempts": 1.0,
+			"scopes": []any{}, "excludeScopes": []any{},
+		},
+		full: &mackerelv1alpha1.HostMetricMonitor{
+			Name: "example", Namespace: "default",
+			Spec: mackerelv1alpha1.HostMetricMonitorSpec{
+				Name: "CPU", Memo: "human memo", IsMute: true, NotificationInterval: new(60),
+				Metric: "cpu%", Operator: ">", Duration: 5, MaxCheckAttempts: 3,
+				Warning: new(resource.MustParse("80.5")), Critical: new(resource.MustParse("90")),
+				Scopes: []string{"beta:web", "alpha"}, ExcludeScopes: []string{"beta:batch"},
+			},
+		},
+		wantFull: map[string]any{
+			"type": "host", "name": "CPU", "isMute": true, "notificationInterval": 60.0,
+			"metric": "cpu%", "operator": ">", "warning": 80.5, "critical": 90.0,
+			"duration": 5.0, "maxCheckAttempts": 3.0,
+			"scopes": []any{"beta: web", "alpha"}, "excludeScopes": []any{"beta: batch"},
+		},
+		drift:         map[string]any{"scopes": []any{"gamma"}},
+		minimalMarker: "<!-- heritage=mackerel-operator,resource=hostmetricmonitor/default/example,owner=prod,hash=cb6ede1 -->",
+	}
+}
+
+func connectivityMonitorTest() settingsKindTest {
+	return settingsKindTest{
+		name: "ConnectivityMonitor",
+		newReconciler: func(o ReconcilerOptions, p *provider.MackerelProvider) reconcile.Reconciler {
+			return NewConnectivityMonitorReconciler(o, p.ConnectivityMonitors())
+		},
+		minimal: &mackerelv1alpha1.ConnectivityMonitor{
+			Name: "example", Namespace: "default",
+			// Set by the default of the CRD.
+			Spec: mackerelv1alpha1.ConnectivityMonitorSpec{AlertStatusOnGone: "CRITICAL"},
+		},
+		wantMinimal: map[string]any{
+			"type": "connectivity", "name": "default/example", "isMute": false,
+			"alertStatusOnGone": "CRITICAL", "scopes": []any{}, "excludeScopes": []any{},
+		},
+		full: &mackerelv1alpha1.ConnectivityMonitor{
+			Name: "example", Namespace: "default",
+			Spec: mackerelv1alpha1.ConnectivityMonitorSpec{
+				Name: "Connectivity", Memo: "human memo", IsMute: true, NotificationInterval: new(60),
+				Scopes: []string{"beta:web", "alpha"}, ExcludeScopes: []string{"beta:batch"},
+				AlertStatusOnGone: "WARNING",
+			},
+		},
+		wantFull: map[string]any{
+			"type": "connectivity", "name": "Connectivity", "isMute": true, "notificationInterval": 60.0,
+			"scopes": []any{"beta: web", "alpha"}, "excludeScopes": []any{"beta: batch"},
+			"alertStatusOnGone": "WARNING",
+		},
+		drift:         map[string]any{"alertStatusOnGone": "UNKNOWN", "excludeScopes": []any{"gamma"}},
+		minimalMarker: "<!-- heritage=mackerel-operator,resource=connectivitymonitor/default/example,owner=prod,hash=f4dd88b -->",
+	}
+}
+
 func TestSettingsReconciler(t *testing.T) {
 	t.Parallel()
 
@@ -158,6 +230,8 @@ func TestSettingsReconciler(t *testing.T) {
 		queryMonitorTest(),
 		expressionMonitorTest(),
 		serviceMetricMonitorTest(),
+		hostMetricMonitorTest(),
+		connectivityMonitorTest(),
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

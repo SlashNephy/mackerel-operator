@@ -51,6 +51,10 @@ func addKnownTypes(scheme *runtime.Scheme) error {
 		&ExpressionMonitorList{},
 		&ServiceMetricMonitor{},
 		&ServiceMetricMonitorList{},
+		&HostMetricMonitor{},
+		&HostMetricMonitorList{},
+		&ConnectivityMonitor{},
+		&ConnectivityMonitorList{},
 	)
 
 	metav1.AddToGroupVersion(scheme, SchemeGroupVersion)

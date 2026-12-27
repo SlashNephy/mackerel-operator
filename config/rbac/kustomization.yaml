@@ -34,4 +34,10 @@ resources:
 - servicemetricmonitor_admin_role.yaml
 - servicemetricmonitor_editor_role.yaml
 - servicemetricmonitor_viewer_role.yaml
+- hostmetricmonitor_admin_role.yaml
+- hostmetricmonitor_editor_role.yaml
+- hostmetricmonitor_viewer_role.yaml
+- connectivitymonitor_admin_role.yaml
+- connectivitymonitor_editor_role.yaml
+- connectivitymonitor_viewer_role.yaml
 

@@ -12,6 +12,8 @@ rules:
       - querymonitors
       - expressionmonitors
       - servicemetricmonitors
+      - hostmetricmonitors
+      - connectivitymonitors
     verbs:
       - create
       - delete
@@ -27,6 +29,8 @@ rules:
       - querymonitors/finalizers
       - expressionmonitors/finalizers
       - servicemetricmonitors/finalizers
+      - hostmetricmonitors/finalizers
+      - connectivitymonitors/finalizers
     verbs:
       - update
   - apiGroups:
@@ -36,6 +40,8 @@ rules:
       - querymonitors/status
       - expressionmonitors/status
       - servicemetricmonitors/status
+      - hostmetricmonitors/status
+      - connectivitymonitors/status
     verbs:
       - get
       - patch

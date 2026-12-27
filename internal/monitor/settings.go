@@ -1,6 +1,10 @@
 package monitor
 
-import "reflect"
+import (
+	"reflect"
+	"slices"
+	"strings"
+)
 
 // Settings is the part of a monitor that the operator manages. The source and
 // the provider both convert into the same normalized type, so that the desired
@@ -110,5 +114,52 @@ type ServiceMetricSettings struct {
 var _ Settings[ServiceMetricSettings] = ServiceMetricSettings{}
 
 func (s ServiceMetricSettings) InSync(live ServiceMetricSettings) bool {
+	return reflect.DeepEqual(s, live)
+}
+
+// ScopeSettings limit a monitor to the hosts of services and roles. Both lists
+// hold what NormalizeScopes returns.
+type ScopeSettings struct {
+	Scopes        []string `json:"scopes,omitempty"`
+	ExcludeScopes []string `json:"excludeScopes,omitempty"`
+}
+
+// NormalizeScopes returns the scopes in the form in which they are compared.
+// Mackerel does not keep their order, and it returns "service: role" for both
+// "service: role" and "service:role".
+func NormalizeScopes(scopes []string) []string {
+	normalized := make([]string, 0, len(scopes))
+	for _, scope := range scopes {
+		normalized = append(normalized, strings.ReplaceAll(scope, " ", ""))
+	}
+	slices.Sort(normalized)
+
+	return normalized
+}
+
+// HostMetricSettings are the settings of a host metric monitor.
+type HostMetricSettings struct {
+	CommonSettings
+	Threshold
+	ScopeSettings
+	Metric           string `json:"metric"`
+	Duration         int    `json:"duration"`
+	MaxCheckAttempts int    `json:"maxCheckAttempts"`
+}
+
+var _ Settings[HostMetricSettings] = HostMetricSettings{}
+
+func (s HostMetricSettings) InSync(live HostMetricSettings) bool { return reflect.DeepEqual(s, live) }
+
+// ConnectivitySettings are the settings of a connectivity monitor.
+type ConnectivitySettings struct {
+	CommonSettings
+	ScopeSettings
+	AlertStatusOnGone string `json:"alertStatusOnGone"`
+}
+
+var _ Settings[ConnectivitySettings] = ConnectivitySettings{}
+
+func (s ConnectivitySettings) InSync(live ConnectivitySettings) bool {
 	return reflect.DeepEqual(s, live)
 }

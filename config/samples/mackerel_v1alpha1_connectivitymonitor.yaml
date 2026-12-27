@@ -1,0 +1,16 @@
+apiVersion: mackerel.starry.blue/v1alpha1
+kind: ConnectivityMonitor
+metadata:
+  labels:
+    app.kubernetes.io/name: mackerel-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: my-service
+spec:
+  name: Connectivity of my-service
+  scopes:
+    - my-service
+  excludeScopes:
+    - my-service:batch
+  alertStatusOnGone: WARNING
+  isMute: false
+  memo: Managed by Kubernetes

@@ -232,6 +232,12 @@ func main() {
 		"ServiceMetricMonitor": controller.NewServiceMetricMonitorReconciler(
 			reconcilerOptions, mackerelProvider.ServiceMetricMonitors(),
 		),
+		"HostMetricMonitor": controller.NewHostMetricMonitorReconciler(
+			reconcilerOptions, mackerelProvider.HostMetricMonitors(),
+		),
+		"ConnectivityMonitor": controller.NewConnectivityMonitorReconciler(
+			reconcilerOptions, mackerelProvider.ConnectivityMonitors(),
+		),
 	} {
 		if err := reconciler.SetupWithManager(mgr); err != nil {
 			setupLog.Error(err, "Failed to create controller", "controller", kind)

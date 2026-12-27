@@ -56,3 +56,17 @@ type ThresholdSpec struct {
 	// +kubebuilder:validation:XValidation:rule="string(self).matches('^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([KMGTPE]i|[numkMGTPE]|[eE][+-]?[0-9]{1,2})?$')",message="must be a number, optionally with a suffix such as k, M, or Gi"
 	Critical *resource.Quantity `json:"critical,omitempty"`
 }
+
+// ScopeSpec limits a monitor to some of the hosts.
+type ScopeSpec struct {
+	// scopes are the services, such as "my-service", and the roles, such as
+	// "my-service:web", whose hosts are monitored. All hosts are monitored when it
+	// is omitted. The services and roles have to exist in Mackerel.
+	// +listType=set
+	// +kubebuilder:validation:items:Pattern=`^[A-Za-z0-9][A-Za-z0-9_-]*(:[A-Za-z0-9][A-Za-z0-9_-]*)?$`
+	Scopes []string `json:"scopes,omitempty"`
+	// excludeScopes are the services and roles whose hosts are not monitored.
+	// +listType=set
+	// +kubebuilder:validation:items:Pattern=`^[A-Za-z0-9][A-Za-z0-9_-]*(:[A-Za-z0-9][A-Za-z0-9_-]*)?$`
+	ExcludeScopes []string `json:"excludeScopes,omitempty"`
+}
