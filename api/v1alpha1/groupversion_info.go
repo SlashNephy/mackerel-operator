@@ -45,6 +45,8 @@ func addKnownTypes(scheme *runtime.Scheme) error {
 	scheme.AddKnownTypes(SchemeGroupVersion,
 		&ExternalMonitor{},
 		&ExternalMonitorList{},
+		&QueryMonitor{},
+		&QueryMonitorList{},
 	)
 
 	metav1.AddToGroupVersion(scheme, SchemeGroupVersion)

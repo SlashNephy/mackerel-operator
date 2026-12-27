@@ -9,6 +9,7 @@ rules:
       - mackerel.starry.blue
     resources:
       - externalmonitors
+      - querymonitors
     verbs:
       - create
       - delete
@@ -21,12 +22,14 @@ rules:
       - mackerel.starry.blue
     resources:
       - externalmonitors/finalizers
+      - querymonitors/finalizers
     verbs:
       - update
   - apiGroups:
       - mackerel.starry.blue
     resources:
       - externalmonitors/status
+      - querymonitors/status
     verbs:
       - get
       - patch

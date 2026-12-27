@@ -1,0 +1,90 @@
+package source
+
+import (
+	"fmt"
+	"strconv"
+
+	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	mackerelv1alpha1 "github.com/SlashNephy/mackerel-operator/api/v1alpha1"
+	"github.com/SlashNephy/mackerel-operator/internal/monitor"
+)
+
+// MonitorSource completes the settings of a monitor with the ownership data.
+type MonitorSource struct {
+	OwnerID    string
+	HashLength int
+}
+
+// BuildDesired builds the desired state of cr. kind is the lowercase name of the
+// Kind. It is part of the ownership marker, so that resources of different Kinds
+// with the same namespace and name do not claim each other's monitors.
+func BuildDesired[S monitor.Settings[S]](s MonitorSource, kind string, cr metav1.Object, memo string, settings S) (monitor.DesiredMonitor[S], error) {
+	return monitor.DesiredMonitor[S]{
+		Settings: settings,
+		Memo:     memo,
+		Resource: fmt.Sprintf("%s/%s/%s", kind, cr.GetNamespace(), cr.GetName()),
+		Owner:    s.OwnerID,
+	}.WithHash(s.HashLength)
+}
+
+// QuerySettings converts the spec of a QueryMonitor.
+func QuerySettings(cr *mackerelv1alpha1.QueryMonitor) (monitor.QuerySettings, error) {
+	threshold, err := thresholdSettings(&cr.Spec.ThresholdSpec)
+	if err != nil {
+		return monitor.QuerySettings{}, err
+	}
+
+	return monitor.QuerySettings{
+		CommonSettings:          commonSettings(cr, &cr.Spec.MonitorSpec),
+		Threshold:               threshold,
+		Query:                   cr.Spec.Query,
+		Legend:                  cr.Spec.Legend,
+		EvaluateBackwardMinutes: cr.Spec.EvaluateBackwardMinutes,
+	}, nil
+}
+
+func commonSettings(cr metav1.Object, spec *mackerelv1alpha1.MonitorSpec) monitor.CommonSettings {
+	name := spec.Name
+	if name == "" {
+		name = fmt.Sprintf("%s/%s", cr.GetNamespace(), cr.GetName())
+	}
+
+	return monitor.CommonSettings{
+		Name:                 name,
+		IsMute:               spec.IsMute,
+		NotificationInterval: spec.NotificationInterval,
+	}
+}
+
+func thresholdSettings(spec *mackerelv1alpha1.ThresholdSpec) (monitor.Threshold, error) {
+	warning, err := floatFromQuantity(spec.Warning)
+	if err != nil {
+		return monitor.Threshold{}, fmt.Errorf("warning: %w", err)
+	}
+	critical, err := floatFromQuantity(spec.Critical)
+	if err != nil {
+		return monitor.Threshold{}, fmt.Errorf("critical: %w", err)
+	}
+
+	return monitor.Threshold{Operator: spec.Operator, Warning: warning, Critical: critical}, nil
+}
+
+// floatFromQuantity converts through the decimal notation, because
+// Quantity.AsApproximateFloat64 multiplies by a power of ten and can miss the
+// float64 nearest to the written value. Such a threshold would never equal the
+// one of a monitor created in the web UI.
+func floatFromQuantity(q *resource.Quantity) (*float64, error) {
+	if q == nil {
+		return nil, nil
+	}
+
+	// AsDec changes the internal representation of its receiver.
+	decimal := q.DeepCopy()
+	f, err := strconv.ParseFloat(decimal.AsDec().String(), 64)
+	if err != nil {
+		return nil, fmt.Errorf("convert %s to a number: %w", q, err)
+	}
+	return &f, nil
+}

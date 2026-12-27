@@ -25,4 +25,7 @@ resources:
 - externalmonitor_admin_role.yaml
 - externalmonitor_editor_role.yaml
 - externalmonitor_viewer_role.yaml
+- querymonitor_admin_role.yaml
+- querymonitor_editor_role.yaml
+- querymonitor_viewer_role.yaml
 
