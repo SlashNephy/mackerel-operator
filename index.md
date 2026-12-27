@@ -3,7 +3,7 @@
 `mackerel-operator` manages [Mackerel](https://mackerel.io) resources from Kubernetes.
 It ships as a Helm chart with two independent components:
 
-- **ExternalMonitor controller**: synchronizes `ExternalMonitor` resources with Mackerel external (HTTP/HTTPS) monitors, repairs drift, and never overwrites or deletes monitors it does not own.
+- **Monitor controllers**: synchronize [monitor resources](#monitor-kinds), such as `ExternalMonitor`, with Mackerel monitors, repair drift, and never overwrite or delete monitors that the operator does not own.
 - **mackerel-container-agent injector** (optional): adds mackerel-container-agent to labeled Pods as a native sidecar.
 
 The design is described in [docs/spec.md](https://github.com/SlashNephy/mackerel-operator/blob/main/docs/spec.md).
@@ -12,7 +12,7 @@ The design is described in [docs/spec.md](https://github.com/SlashNephy/mackerel
 
 | Component | Kubernetes |
 |---|---|
-| ExternalMonitor controller | 1.25 or later |
+| Monitor controllers | 1.25 or later |
 | mackerel-container-agent injector | 1.36 or later |
 
 The injector is disabled by default, so the chart installs on 1.25 or later as long as it stays disabled.
@@ -79,6 +79,78 @@ See [values.yaml](https://github.com/SlashNephy/mackerel-operator/blob/main/char
 - `upsert-only` creates and updates monitors, and keeps them in Mackerel when the CR is deleted.
 - `sync` also deletes the monitor when the CR is deleted, but only if this installation owns it.
 
+## Monitor Kinds
+
+Each type of Mackerel monitor has a Kind of its own:
+
+| Kind | Mackerel monitor |
+|---|---|
+| `ExternalMonitor` | External (HTTP/HTTPS) monitor |
+| `HostMetricMonitor` | Host metric monitor |
+| `ServiceMetricMonitor` | Service metric monitor |
+| `ConnectivityMonitor` | Host connectivity monitor |
+| `ExpressionMonitor` | Expression monitor |
+| `QueryMonitor` | Query (PromQL) monitor |
+| `AnomalyDetectionMonitor` | Anomaly detection for roles |
+
+There is a [sample](https://github.com/SlashNephy/mackerel-operator/tree/main/config/samples) of each Kind, and the [specification](https://github.com/SlashNephy/mackerel-operator/blob/main/docs/spec.md#2-crd) lists the fields, the defaults, and the validation rules.
+For example, a `QueryMonitor` looks like this:
+
+```yaml
+apiVersion: mackerel.starry.blue/v1alpha1
+kind: QueryMonitor
+metadata:
+  name: http-error-rate
+  namespace: default
+spec:
+  name: HTTP error rate
+  query: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))
+  operator: ">"
+  warning: "0.01" # quote decimal values
+  critical: "0.05"
+```
+
+To list the resources of every Kind:
+
+```bash
+kubectl get externalmonitors,hostmetricmonitors,servicemetricmonitors,connectivitymonitors,expressionmonitors,querymonitors,anomalydetectionmonitors --all-namespaces
+```
+
+### Behavior common to all Kinds
+
+The CR is the source of truth.
+A change made in the Mackerel web UI, including muting, is reverted within about a minute, and an omitted field is reset to its default.
+These fields are exceptions:
+
+- `memo` is written only when the monitor is created. After that, edit it in Mackerel; the operator maintains only its ownership marker at the end of the memo.
+- `headers` of an `ExternalMonitor` is not managed when it is omitted. Mackerel adds `Cache-Control: no-cache` to new monitors, and the operator leaves it in place. Set `headers: []` to remove every header.
+- `trainingPeriodFrom` of an `AnomalyDetectionMonitor` is not managed when it is omitted.
+
+Mackerel does not allow the `query` of a `QueryMonitor` or the `metric` of a `ServiceMetricMonitor` or `HostMetricMonitor` to change.
+To change one, create a CR with another name and delete the old one.
+With the `upsert-only` policy, also delete the old monitor in Mackerel.
+If you recreate the CR under the same name instead, the operator finds the old monitor and reports `ProviderError` with `cannot change target.` until you delete that monitor.
+
+### Adopting an existing monitor
+
+If Mackerel already has a monitor of the same type and with the same name as the CR, the operator adopts it only when every setting matches.
+Otherwise, it leaves the monitor untouched and reports `OwnershipLost`.
+To adopt it, set the fields in the CR to the values that Mackerel currently holds, and change them after the CR becomes `Ready`.
+
+### Troubleshooting
+
+| `Ready` reason | What to do |
+|---|---|
+| `Synced` | Nothing. The monitor matches the CR |
+| `OwnershipLost` | The monitor belongs to another installation or CR, or it cannot be [adopted](#adopting-an-existing-monitor) because its settings differ |
+| `SecretNotFound` | Create the Secret or the key that a header refers to. The monitor is left untouched until then |
+| `SecretError` | Allow the operator to read the Secret |
+| `ProviderError` | Read the message. A request to Mackerel failed, or several monitors have the same name |
+| `InvalidSpec` | Read the message and fix the spec |
+
+If a CR has no `Ready` condition, the operator may have started before its CRD was installed.
+In that case, the log contains `The CRD is not installed`; restart the operator.
+
 ## Using ExternalMonitor
 
 This example sets most of the fields:
@@ -114,14 +186,7 @@ spec:
   memo: Check the connection to the API.
 ```
 
-The [field reference](https://github.com/SlashNephy/mackerel-operator/blob/main/docs/spec.md#22-spec) lists the defaults and the validation rules.
-
-The CR is the source of truth.
-A change made in the Mackerel web UI, including muting, is reverted within about a minute, and an omitted field is reset to its default.
-There are two exceptions:
-
-- `headers` is not managed when it is omitted. Mackerel adds `Cache-Control: no-cache` to new monitors, and the operator leaves it in place. Set `headers: []` to remove every header.
-- `memo` is written only when the monitor is created. After that, edit it in Mackerel; the operator maintains only its ownership marker at the end of the memo.
+The [field reference](https://github.com/SlashNephy/mackerel-operator/blob/main/docs/spec.md#22-externalmonitor-spec) lists the defaults and the validation rules.
 
 ### Header values from a Secret
 
@@ -171,23 +236,6 @@ subjects:
     name: mackerel-operator # for a release named mackerel-operator
     namespace: mackerel-operator-system
 ```
-
-### Adopting an existing monitor
-
-If Mackerel already has a monitor with the same name as the CR, the operator adopts it only when every setting matches.
-Otherwise, it leaves the monitor untouched and reports `OwnershipLost`.
-To adopt it, set the fields in the CR to the values that Mackerel currently holds, and change them after the CR becomes `Ready`.
-
-### Troubleshooting
-
-| `Ready` reason | What to do |
-|---|---|
-| `Synced` | Nothing. The monitor matches the CR |
-| `OwnershipLost` | The monitor belongs to another installation or CR, or it cannot be [adopted](#adopting-an-existing-monitor) because its settings differ |
-| `SecretNotFound` | Create the Secret or the key that a header refers to. The monitor is left untouched until then |
-| `SecretError` | Allow the operator to read the Secret |
-| `ProviderError` | Read the message. A request to Mackerel failed, or several monitors have the same name |
-| `InvalidSpec` | Read the message and fix the spec |
 
 ## Injecting mackerel-container-agent
 
@@ -251,17 +299,19 @@ The injected container satisfies the `restricted` Pod Security Standard by defau
 
 ## Upgrading
 
-Helm does not upgrade CRDs, so apply the CRD of the new version before upgrading the chart:
+Helm does not upgrade CRDs, so apply the CRDs of the new version, including those of new Kinds, before upgrading the chart:
 
 ```bash
 VERSION=<new chart version>
-kubectl apply --server-side --force-conflicts -f "https://raw.githubusercontent.com/SlashNephy/mackerel-operator/mackerel-operator-${VERSION}/charts/mackerel-operator/crds/mackerel.starry.blue_externalmonitors.yaml"
 helm repo update mackerel-operator
+helm show crds mackerel-operator/mackerel-operator --version "$VERSION" | kubectl apply --server-side --force-conflicts -f -
 helm upgrade mackerel-operator mackerel-operator/mackerel-operator \
   --namespace mackerel-operator-system \
   --version "$VERSION" \
   --reset-then-reuse-values
 ```
+
+If the CRD of a new Kind is missing, only the controller of that Kind is disabled until the CRD is installed and the operator is restarted.
 
 Some versions made the operator manage additional fields.
 If you upgrade across one of them, copy the values you rely on into the CR **before** upgrading, because the first reconcile overwrites values set elsewhere.
@@ -293,13 +343,14 @@ mise install
 | Command | Description |
 |---|---|
 | `make build` | Build the manager binary |
-| `make generate manifests` | Regenerate the DeepCopy code, CRD, and RBAC manifests |
+| `make generate manifests` | Regenerate the DeepCopy code, CRDs, and RBAC manifests |
 | `make lint` | Run golangci-lint |
 | `make test` | Run the unit tests and the envtest suites |
 | `make test-e2e` | Run the e2e tests on a kind cluster |
 | `make help` | List every target |
 
-After changing the CRD, also copy it from `config/crd/bases/` to `charts/mackerel-operator/crds/`.
+`make manifests` also copies the CRDs to `charts/mackerel-operator/crds/`.
+After adding a Kind, update the RBAC rules in `charts/mackerel-operator/templates/rbac.yaml` by hand.
 
 To run the operator against the current kubeconfig context:
 
