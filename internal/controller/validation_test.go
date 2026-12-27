@@ -11,7 +11,7 @@ import (
 // The resources are written as YAML, because the Go types cannot express some of
 // the values that users write.
 var _ = Describe("Monitor validation", func() {
-	create := func(kind, spec string) error {
+	newObject := func(kind, spec string) *unstructured.Unstructured {
 		object := &unstructured.Unstructured{}
 		Expect(yaml.Unmarshal([]byte(spec), &object.Object)).To(Succeed())
 		object.Object = map[string]any{"spec": object.Object}
@@ -19,7 +19,10 @@ var _ = Describe("Monitor validation", func() {
 		object.SetKind(kind)
 		object.SetNamespace("default")
 		object.SetName("validation")
-		return k8sClient.Create(ctx, object, client.DryRunAll)
+		return object
+	}
+	create := func(kind, spec string) error {
+		return k8sClient.Create(ctx, newObject(kind, spec), client.DryRunAll)
 	}
 
 	DescribeTable("accepts", func(kind, spec string) {
@@ -39,5 +42,16 @@ var _ = Describe("Monitor validation", func() {
 		Entry("unknown operator", "QueryMonitor", `{query: up, operator: ">=", critical: 1}`, "spec.operator"),
 		Entry("evaluation delay out of range", "QueryMonitor",
 			`{query: up, operator: "<", critical: 1, evaluateBackwardMinutes: 11}`, "spec.evaluateBackwardMinutes"),
+	)
+
+	DescribeTable("refuses to change", func(kind, spec, field string) {
+		object := newObject(kind, spec)
+		Expect(k8sClient.Create(ctx, object)).To(Succeed())
+		DeferCleanup(func() { Expect(k8sClient.Delete(ctx, object)).To(Succeed()) })
+
+		Expect(unstructured.SetNestedField(object.Object, "changed", "spec", field)).To(Succeed())
+		Expect(k8sClient.Update(ctx, object, client.DryRunAll)).To(MatchError(ContainSubstring(field + " cannot be changed")))
+	},
+		Entry("query", "QueryMonitor", `{query: up, operator: "<", critical: 1}`, "query"),
 	)
 })

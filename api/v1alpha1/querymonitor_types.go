@@ -26,9 +26,10 @@ type QueryMonitorSpec struct {
 	MonitorSpec   `json:",inline"`
 	ThresholdSpec `json:",inline"`
 
-	// query is the PromQL query to evaluate.
+	// query is the PromQL query to evaluate. It cannot be changed later.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="query cannot be changed, because Mackerel does not allow it; create another resource instead"
 	Query string `json:"query"`
 	// legend is the label of each series in the graph of an alert.
 	Legend string `json:"legend,omitempty"`

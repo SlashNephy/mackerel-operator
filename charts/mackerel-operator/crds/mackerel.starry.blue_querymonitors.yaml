@@ -102,9 +102,14 @@ spec:
                 - <
                 type: string
               query:
-                description: query is the PromQL query to evaluate.
+                description: query is the PromQL query to evaluate. It cannot be changed
+                  later.
                 minLength: 1
                 type: string
+                x-kubernetes-validations:
+                - message: query cannot be changed, because Mackerel does not allow
+                    it; create another resource instead
+                  rule: self == oldSelf
               warning:
                 anyOf:
                 - type: integer

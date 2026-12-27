@@ -139,11 +139,15 @@ They are converted to the nearest `float64` before they are hashed and compared,
 A CEL rule restricts the notation further than the pattern of a quantity, which accepts values that Kubernetes cannot parse, such as `1e1.5`.
 A stored CR with such a value would break the watch of its Kind.
 
+Fields marked as immutable cannot be changed in Mackerel after the monitor is created, so the CRD rejects the change.
+The operator does not recreate the monitor, because the new one would have another ID: notification groups and downtimes that refer to the old ID would no longer apply, and open alerts would be closed.
+To change such a field, create a CR with another name and delete the old one.
+
 **`QueryMonitor`** (`querymonitors`) has the common fields, the thresholds, and the following.
 
 | Field | Type | When omitted | Validation | Meaning |
 |---|---|---|---|---|
-| `query` | string | Required | Not empty | PromQL query |
+| `query` | string | Required | Not empty, immutable | PromQL query |
 | `legend` | string | Empty | | Label of each series in the graph of an alert |
 | `evaluateBackwardMinutes` | int | `0` | 0–10 | Delay of the evaluation in minutes |
 
@@ -465,6 +469,7 @@ Verified against the live API while the fields were being implemented (August an
 - **Header order and name casing are preserved** as sent.
 - **`null` is the same as an absent key** for `warning` and `critical`.
 - **`evaluateBackwardMinutes` is absent from the response when it was never set**, and is reported when it is set to the default. A query monitor without it uses 0.
+- **The `query` of a query monitor cannot be changed.** An update that changes it is answered with 400 and `cannot change target.`
 - **Unknown keys are accepted** and are missing from the response, so a successful write does not show that a field is supported.
 - **`maxCheckAttempts` is always reported**, as `1` when it was never set.
 - **An unset `dualstack` is absent from the response** rather than reported as `ipv4`. When it is set, both the list and the single-monitor endpoints report it.
