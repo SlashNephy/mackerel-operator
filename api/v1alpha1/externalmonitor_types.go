@@ -83,15 +83,8 @@ type ExternalMonitorSpec struct {
 
 // ExternalMonitorStatus defines the observed state of ExternalMonitor.
 type ExternalMonitorStatus struct {
-	MonitorID           string       `json:"monitorID,omitempty"`
-	ObservedGeneration  int64        `json:"observedGeneration,omitempty"`
-	LastSyncedAt        *metav1.Time `json:"lastSyncedAt,omitempty"`
-	LastAppliedHash     string       `json:"lastAppliedHash,omitempty"`
-	URL                 string       `json:"url,omitempty"`
-	MackerelMonitorName string       `json:"mackerelMonitorName,omitempty"`
-	// +listType=map
-	// +listMapKey=type
-	Conditions []metav1.Condition `json:"conditions,omitempty"`
+	MonitorStatus `json:",inline"`
+	URL           string `json:"url,omitempty"`
 }
 
 // ExternalMonitor is the Schema for the externalmonitors API
@@ -115,6 +108,11 @@ type ExternalMonitor struct {
 	// status defines the observed state of ExternalMonitor
 	// +optional
 	Status ExternalMonitorStatus `json:"status,omitzero"`
+}
+
+// GetMonitorStatus returns the status fields shared by every monitor Kind.
+func (m *ExternalMonitor) GetMonitorStatus() *MonitorStatus {
+	return &m.Status.MonitorStatus
 }
 
 // ExternalMonitorList contains a list of ExternalMonitor

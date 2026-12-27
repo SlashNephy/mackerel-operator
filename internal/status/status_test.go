@@ -13,9 +13,9 @@ func TestMarkReady(t *testing.T) {
 		Generation: 3,
 	}
 	MarkReady(cr, SyncResult{
+		Label:     "external monitor",
 		MonitorID: "mon-1",
 		Hash:      "deadbee",
-		URL:       "https://api.example.com/healthz",
 		Name:      "API health check",
 		Applied:   true,
 	})
@@ -32,14 +32,12 @@ func TestMarkReady(t *testing.T) {
 	if cr.Status.LastAppliedHash != "deadbee" {
 		t.Fatalf("LastAppliedHash = %q", cr.Status.LastAppliedHash)
 	}
-	if cr.Status.URL != "https://api.example.com/healthz" {
-		t.Fatalf("URL = %q", cr.Status.URL)
-	}
 	if cr.Status.MackerelMonitorName != "API health check" {
 		t.Fatalf("MackerelMonitorName = %q", cr.Status.MackerelMonitorName)
 	}
 	cond := findReadyCondition(cr)
-	if cond == nil || cond.Status != metav1.ConditionTrue || cond.Reason != ReasonSynced {
+	if cond == nil || cond.Status != metav1.ConditionTrue || cond.Reason != ReasonSynced ||
+		cond.Message != "Mackerel external monitor is synchronized" {
 		t.Fatalf("Ready condition = %#v", cond)
 	}
 }
@@ -55,7 +53,6 @@ func TestMarkReadyKeepsLastSyncedAtWhenNothingWasApplied(t *testing.T) {
 	MarkReady(cr, SyncResult{
 		MonitorID: "mon-1",
 		Hash:      "deadbee",
-		URL:       "https://api.example.com/healthz",
 		Name:      "API health check",
 	})
 

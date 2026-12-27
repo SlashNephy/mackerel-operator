@@ -104,7 +104,7 @@ func TestPlanDeleteUpsertOnlySkips(t *testing.T) {
 }
 
 func TestPlanDeleteActualNilSkips(t *testing.T) {
-	decision := PlanDelete(nil, "prod", "externalmonitor/default/api", "sync")
+	decision := PlanDelete[monitor.ActualExternalMonitor](nil, "prod", "externalmonitor/default/api", "sync")
 	if decision.Action != ActionSkipDelete {
 		t.Fatalf("Action = %s, want %s", decision.Action, ActionSkipDelete)
 	}
