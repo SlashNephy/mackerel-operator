@@ -79,6 +79,39 @@ func ServiceMetricSettings(cr *mackerelv1alpha1.ServiceMetricMonitor) (monitor.S
 	}, nil
 }
 
+// HostMetricSettings converts the spec of a HostMetricMonitor.
+func HostMetricSettings(cr *mackerelv1alpha1.HostMetricMonitor) (monitor.HostMetricSettings, error) {
+	threshold, err := thresholdSettings(&cr.Spec.ThresholdSpec)
+	if err != nil {
+		return monitor.HostMetricSettings{}, err
+	}
+
+	return monitor.HostMetricSettings{
+		CommonSettings:   commonSettings(cr, &cr.Spec.MonitorSpec),
+		Threshold:        threshold,
+		ScopeSettings:    scopeSettings(&cr.Spec.ScopeSpec),
+		Metric:           cr.Spec.Metric,
+		Duration:         cr.Spec.Duration,
+		MaxCheckAttempts: cr.Spec.MaxCheckAttempts,
+	}, nil
+}
+
+// ConnectivitySettings converts the spec of a ConnectivityMonitor.
+func ConnectivitySettings(cr *mackerelv1alpha1.ConnectivityMonitor) (monitor.ConnectivitySettings, error) {
+	return monitor.ConnectivitySettings{
+		CommonSettings:    commonSettings(cr, &cr.Spec.MonitorSpec),
+		ScopeSettings:     scopeSettings(&cr.Spec.ScopeSpec),
+		AlertStatusOnGone: cr.Spec.AlertStatusOnGone,
+	}, nil
+}
+
+func scopeSettings(spec *mackerelv1alpha1.ScopeSpec) monitor.ScopeSettings {
+	return monitor.ScopeSettings{
+		Scopes:        monitor.NormalizeScopes(spec.Scopes),
+		ExcludeScopes: monitor.NormalizeScopes(spec.ExcludeScopes),
+	}
+}
+
 func commonSettings(cr metav1.Object, spec *mackerelv1alpha1.MonitorSpec) monitor.CommonSettings {
 	name := spec.Name
 	if name == "" {

@@ -35,6 +35,9 @@ var _ = Describe("Monitor validation", func() {
 		Entry("expression", "ExpressionMonitor", `{expression: "max(host(a, b))", operator: ">", critical: 1}`),
 		Entry("missing duration without a threshold", "ServiceMetricMonitor",
 			`{service: app, metric: m, operator: ">", duration: 1, missingDurationWarning: 10}`),
+		Entry("host metric with scopes", "HostMetricMonitor",
+			`{metric: cpu%, operator: ">", duration: 1, critical: 90, scopes: [app, app:web], excludeScopes: [app:batch]}`),
+		Entry("connectivity without any field", "ConnectivityMonitor", `{}`),
 	)
 
 	DescribeTable("rejects", func(kind, spec, message string) {
@@ -51,6 +54,11 @@ var _ = Describe("Monitor validation", func() {
 			`{service: app, metric: m, operator: ">", duration: 1}`, "at least one of warning, critical, missingDurationWarning"),
 		Entry("missing duration that is not a multiple of 10", "ServiceMetricMonitor",
 			`{service: app, metric: m, operator: ">", duration: 1, missingDurationWarning: 15}`, "multiple of 10"),
+		Entry("host metric without a threshold", "HostMetricMonitor",
+			`{metric: cpu%, operator: ">", duration: 1}`, "at least one of warning and critical must be set"),
+		Entry("duplicate scopes", "ConnectivityMonitor", `{scopes: [app, app]}`, "Duplicate value"),
+		Entry("second spelling of a role", "ConnectivityMonitor", `{excludeScopes: ["app: web"]}`, "spec.excludeScopes"),
+		Entry("unknown alert status", "ConnectivityMonitor", `{alertStatusOnGone: OK}`, "spec.alertStatusOnGone"),
 	)
 
 	DescribeTable("refuses to change", func(kind, spec, field string) {

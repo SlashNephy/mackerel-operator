@@ -86,7 +86,7 @@ func (f *fakeMackerel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // normalizeMonitor returns the monitor that Mackerel stores for a request body.
 // Absent and null keys are dropped, and then filled with the defaults that the
 // API reports.
-func normalizeMonitor(id string, body, _ map[string]any) map[string]any {
+func normalizeMonitor(id string, body, previous map[string]any) map[string]any {
 	stored := map[string]any{"isMute": false}
 	for key, value := range body {
 		if value != nil {
@@ -95,10 +95,41 @@ func normalizeMonitor(id string, body, _ map[string]any) map[string]any {
 	}
 	stored["id"] = id
 
-	if stored["type"] == "query" {
+	switch stored["type"] {
+	case "query":
 		setDefault(stored, "legend", "")
+	case "connectivity":
+		// Unlike every other field, this one keeps its value when it is absent.
+		if previous != nil {
+			setDefault(stored, "alertStatusOnGone", previous["alertStatusOnGone"])
+		}
+		setDefault(stored, "alertStatusOnGone", "CRITICAL")
+		setDefault(stored, "excludeScopes", []any{})
+		setDefault(stored, "scopes", []any{})
+	case "host":
+		setDefault(stored, "excludeScopes", []any{})
+		setDefault(stored, "scopes", []any{})
+	}
+	for _, key := range []string{"scopes", "excludeScopes"} {
+		if scopes, ok := stored[key].([]any); ok {
+			stored[key] = normalizeScopes(scopes)
+		}
 	}
 	return stored
+}
+
+// normalizeScopes writes a role as "service: role". It also reverses the scopes,
+// because Mackerel does not keep their order.
+func normalizeScopes(scopes []any) []any {
+	normalized := make([]any, 0, len(scopes))
+	for _, scope := range slices.Backward(scopes) {
+		service, role, isRole := strings.Cut(scope.(string), ":")
+		if isRole {
+			service += ": " + strings.TrimSpace(role)
+		}
+		normalized = append(normalized, service)
+	}
+	return normalized
 }
 
 func setDefault(m map[string]any, key string, value any) {

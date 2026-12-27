@@ -1,0 +1,22 @@
+apiVersion: mackerel.starry.blue/v1alpha1
+kind: HostMetricMonitor
+metadata:
+  labels:
+    app.kubernetes.io/name: mackerel-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: web-cpu
+spec:
+  name: CPU usage of the web servers
+  metric: cpu%
+  duration: 3
+  operator: ">"
+  warning: 80
+  critical: "90.5"
+  maxCheckAttempts: 3
+  scopes:
+    - my-service:web
+  excludeScopes:
+    - my-service:canary
+  notificationInterval: 60
+  isMute: false
+  memo: Managed by Kubernetes

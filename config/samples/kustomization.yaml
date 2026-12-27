@@ -4,4 +4,6 @@ resources:
 - mackerel_v1alpha1_querymonitor.yaml
 - mackerel_v1alpha1_expressionmonitor.yaml
 - mackerel_v1alpha1_servicemetricmonitor.yaml
+- mackerel_v1alpha1_hostmetricmonitor.yaml
+- mackerel_v1alpha1_connectivitymonitor.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples
