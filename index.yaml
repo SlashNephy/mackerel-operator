@@ -2,6 +2,17 @@ apiVersion: v1
 entries:
   mackerel-operator:
   - apiVersion: v2
+    appVersion: 0.6.0
+    created: "2026-12-27T14:47:21.293900598Z"
+    description: A Kubernetes operator that synchronizes Kubernetes resources with
+      Mackerel monitors.
+    digest: 27565c06f60b7a731ec7a297e91b9dc6075aa26df2929a6f9b4d7f0ceb5246b5
+    name: mackerel-operator
+    type: application
+    urls:
+    - https://github.com/SlashNephy/mackerel-operator/releases/download/mackerel-operator-0.6.0/mackerel-operator-0.6.0.tgz
+    version: 0.6.0
+  - apiVersion: v2
     appVersion: 0.5.0
     created: "2026-10-15T04:11:08.112734796Z"
     description: A Kubernetes operator that synchronizes ExternalMonitor resources
@@ -100,4 +111,4 @@ entries:
     urls:
     - https://github.com/SlashNephy/mackerel-operator/releases/download/mackerel-operator-0.1.1/mackerel-operator-0.1.1.tgz
     version: 0.1.1
-generated: "2026-10-15T04:11:08.112773989Z"
+generated: "2026-12-27T14:47:21.293948768Z"
