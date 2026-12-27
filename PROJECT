@@ -27,4 +27,22 @@ resources:
   kind: QueryMonitor
   path: github.com/SlashNephy/mackerel-operator/api/v1alpha1
   version: v1alpha1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: starry.blue
+  group: mackerel
+  kind: ExpressionMonitor
+  path: github.com/SlashNephy/mackerel-operator/api/v1alpha1
+  version: v1alpha1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: starry.blue
+  group: mackerel
+  kind: ServiceMetricMonitor
+  path: github.com/SlashNephy/mackerel-operator/api/v1alpha1
+  version: v1alpha1
 version: "3"

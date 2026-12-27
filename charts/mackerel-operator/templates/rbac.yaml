@@ -10,6 +10,8 @@ rules:
     resources:
       - externalmonitors
       - querymonitors
+      - expressionmonitors
+      - servicemetricmonitors
     verbs:
       - create
       - delete
@@ -23,6 +25,8 @@ rules:
     resources:
       - externalmonitors/finalizers
       - querymonitors/finalizers
+      - expressionmonitors/finalizers
+      - servicemetricmonitors/finalizers
     verbs:
       - update
   - apiGroups:
@@ -30,6 +34,8 @@ rules:
     resources:
       - externalmonitors/status
       - querymonitors/status
+      - expressionmonitors/status
+      - servicemetricmonitors/status
     verbs:
       - get
       - patch

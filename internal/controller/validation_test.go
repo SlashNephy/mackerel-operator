@@ -32,6 +32,9 @@ var _ = Describe("Monitor validation", func() {
 		Entry("quoted decimal threshold", "QueryMonitor", `{query: up, operator: ">", warning: "-90.5"}`),
 		Entry("threshold with a suffix", "QueryMonitor", `{query: up, operator: ">", warning: 200G, critical: 1Ti}`),
 		Entry("threshold with an exponent", "QueryMonitor", `{query: up, operator: ">", warning: "1e-3"}`),
+		Entry("expression", "ExpressionMonitor", `{expression: "max(host(a, b))", operator: ">", critical: 1}`),
+		Entry("missing duration without a threshold", "ServiceMetricMonitor",
+			`{service: app, metric: m, operator: ">", duration: 1, missingDurationWarning: 10}`),
 	)
 
 	DescribeTable("rejects", func(kind, spec, message string) {
@@ -42,6 +45,12 @@ var _ = Describe("Monitor validation", func() {
 		Entry("unknown operator", "QueryMonitor", `{query: up, operator: ">=", critical: 1}`, "spec.operator"),
 		Entry("evaluation delay out of range", "QueryMonitor",
 			`{query: up, operator: "<", critical: 1, evaluateBackwardMinutes: 11}`, "spec.evaluateBackwardMinutes"),
+		Entry("evaluation delay below the minimum", "ExpressionMonitor",
+			`{expression: e, operator: ">", critical: 1, evaluateBackwardMinutes: 1}`, "spec.evaluateBackwardMinutes"),
+		Entry("service metric without any condition", "ServiceMetricMonitor",
+			`{service: app, metric: m, operator: ">", duration: 1}`, "at least one of warning, critical, missingDurationWarning"),
+		Entry("missing duration that is not a multiple of 10", "ServiceMetricMonitor",
+			`{service: app, metric: m, operator: ">", duration: 1, missingDurationWarning: 15}`, "multiple of 10"),
 	)
 
 	DescribeTable("refuses to change", func(kind, spec, field string) {
@@ -53,5 +62,7 @@ var _ = Describe("Monitor validation", func() {
 		Expect(k8sClient.Update(ctx, object, client.DryRunAll)).To(MatchError(ContainSubstring(field + " cannot be changed")))
 	},
 		Entry("query", "QueryMonitor", `{query: up, operator: "<", critical: 1}`, "query"),
+		Entry("metric of a service", "ServiceMetricMonitor",
+			`{service: app, metric: m, operator: ">", duration: 1, critical: 1}`, "metric"),
 	)
 })

@@ -82,3 +82,33 @@ type QuerySettings struct {
 var _ Settings[QuerySettings] = QuerySettings{}
 
 func (s QuerySettings) InSync(live QuerySettings) bool { return reflect.DeepEqual(s, live) }
+
+// ExpressionSettings are the settings of an expression monitor.
+type ExpressionSettings struct {
+	CommonSettings
+	Threshold
+	Expression              string `json:"expression"`
+	EvaluateBackwardMinutes int    `json:"evaluateBackwardMinutes,omitempty"`
+}
+
+var _ Settings[ExpressionSettings] = ExpressionSettings{}
+
+func (s ExpressionSettings) InSync(live ExpressionSettings) bool { return reflect.DeepEqual(s, live) }
+
+// ServiceMetricSettings are the settings of a service metric monitor.
+type ServiceMetricSettings struct {
+	CommonSettings
+	Threshold
+	Service                 string `json:"service"`
+	Metric                  string `json:"metric"`
+	Duration                int    `json:"duration"`
+	MaxCheckAttempts        int    `json:"maxCheckAttempts"`
+	MissingDurationWarning  *int   `json:"missingDurationWarning,omitempty"`
+	MissingDurationCritical *int   `json:"missingDurationCritical,omitempty"`
+}
+
+var _ Settings[ServiceMetricSettings] = ServiceMetricSettings{}
+
+func (s ServiceMetricSettings) InSync(live ServiceMetricSettings) bool {
+	return reflect.DeepEqual(s, live)
+}

@@ -28,4 +28,10 @@ resources:
 - querymonitor_admin_role.yaml
 - querymonitor_editor_role.yaml
 - querymonitor_viewer_role.yaml
+- expressionmonitor_admin_role.yaml
+- expressionmonitor_editor_role.yaml
+- expressionmonitor_viewer_role.yaml
+- servicemetricmonitor_admin_role.yaml
+- servicemetricmonitor_editor_role.yaml
+- servicemetricmonitor_viewer_role.yaml
 

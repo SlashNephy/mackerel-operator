@@ -1,0 +1,21 @@
+apiVersion: mackerel.starry.blue/v1alpha1
+kind: ServiceMetricMonitor
+metadata:
+  labels:
+    app.kubernetes.io/name: mackerel-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: request-count
+spec:
+  name: Request count
+  service: my-service
+  metric: requests.count
+  duration: 3
+  operator: "<"
+  warning: 100
+  critical: 10
+  maxCheckAttempts: 3
+  missingDurationWarning: 10
+  missingDurationCritical: 30
+  notificationInterval: 60
+  isMute: false
+  memo: Managed by Kubernetes
