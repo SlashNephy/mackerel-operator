@@ -31,31 +31,41 @@ type Decision struct {
 	Reason string
 }
 
+// Plan decides what to do with an external monitor.
 func Plan(input PlanInput) Decision {
-	if input.Actual == nil {
+	return decide(input.Desired, input.Actual, actualMatchesDesired)
+}
+
+// decide holds the ownership rules shared by every monitor type. Only the
+// comparison of the settings, matches, depends on the type.
+func decide[D monitor.Desired, A monitor.Actual](desired D, actual *A, matches func(D, A) bool) Decision {
+	if actual == nil {
 		return Decision{Action: ActionCreate, Reason: "actual monitor is missing"}
 	}
 
-	marker, ok := ownership.ParseMarker(input.Actual.Memo)
+	meta := desired.Meta()
+	marker, ok := ownership.ParseMarker((*actual).Meta().Memo)
 	if !ok {
-		if actualMatchesDesired(input.Desired, *input.Actual) {
+		if matches(desired, *actual) {
 			return Decision{Action: ActionRestoreMarker, Reason: "ownership marker is missing but monitor matches desired state"}
 		}
 		return Decision{Action: ActionOwnershipLost, Reason: "ownership marker is missing and monitor differs from desired state"}
 	}
 
-	if marker.Owner != input.Desired.Owner || marker.Resource != input.Desired.Resource {
+	if marker.Owner != meta.Owner || marker.Resource != meta.Resource {
 		return Decision{Action: ActionOwnershipLost, Reason: "ownership marker belongs to another owner or resource"}
 	}
 
-	if marker.Hash == input.Desired.Hash && actualMatchesDesired(input.Desired, *input.Actual) {
+	if marker.Hash == meta.Hash && matches(desired, *actual) {
 		return Decision{Action: ActionNoop, Reason: "actual monitor matches desired state"}
 	}
 
 	return Decision{Action: ActionUpdate, Reason: "owned monitor differs from desired state"}
 }
 
-func PlanDelete(actual *monitor.ActualExternalMonitor, owner, resource, policy string) Decision {
+// PlanDelete decides whether a live monitor of any type is deleted together
+// with its resource.
+func PlanDelete[A monitor.Actual](actual *A, owner, resource, policy string) Decision {
 	if actual == nil {
 		return Decision{Action: ActionSkipDelete, Reason: "actual monitor is missing"}
 	}
@@ -64,7 +74,7 @@ func PlanDelete(actual *monitor.ActualExternalMonitor, owner, resource, policy s
 		return Decision{Action: ActionSkipDelete, Reason: "policy is not sync"}
 	}
 
-	marker, ok := ownership.ParseMarker(actual.Memo)
+	marker, ok := ownership.ParseMarker((*actual).Meta().Memo)
 	if !ok || marker.Owner != owner || marker.Resource != resource {
 		return Decision{Action: ActionSkipDelete, Reason: "monitor is not owned by this controller"}
 	}

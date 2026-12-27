@@ -45,6 +45,18 @@ type DesiredExternalMonitor struct {
 	Hash     string         `json:"hash,omitempty"`
 }
 
+var _ Desired = DesiredExternalMonitor{}
+
+func (d DesiredExternalMonitor) Meta() DesiredMeta {
+	return DesiredMeta{
+		Name:     d.Name,
+		Memo:     d.Memo,
+		Resource: d.Resource,
+		Owner:    d.Owner,
+		Hash:     d.Hash,
+	}
+}
+
 type ActualExternalMonitor struct {
 	ID                              string
 	Name                            string
@@ -67,4 +79,10 @@ type ActualExternalMonitor struct {
 	Dualstack                       string
 	Headers                         []HeaderField
 	Memo                            string
+}
+
+var _ Actual = ActualExternalMonitor{}
+
+func (a ActualExternalMonitor) Meta() ActualMeta {
+	return ActualMeta{ID: a.ID, Name: a.Name, Memo: a.Memo}
 }

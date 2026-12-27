@@ -334,6 +334,52 @@ func TestExternalMonitorReconciler_ReconcilePrefersOwnedMarkerOverNameOrder(t *t
 	assert.Equal(t, "owned", provider.updatedID[0])
 }
 
+func TestExternalMonitorReconciler_ReconcileRejectsAmbiguousNameMatch(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	scheme := newExternalMonitorTestScheme(t)
+	cr := &mackerelv1alpha1.ExternalMonitor{
+		Name:      "api-health",
+		Namespace: "default",
+		Spec: mackerelv1alpha1.ExternalMonitorSpec{
+			URL: "https://example.com/healthz",
+		},
+	}
+	k8sClient := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(cr).
+		WithStatusSubresource(&mackerelv1alpha1.ExternalMonitor{}).
+		Build()
+	provider := newFakeExternalMonitorProvider()
+	for _, id := range []string{"mon-1", "mon-2"} {
+		provider.monitors[id] = monitor.ActualExternalMonitor{ID: id, Name: "default/api-health"}
+	}
+	reconciler := &ExternalMonitorReconciler{
+		Client:     k8sClient,
+		Scheme:     scheme,
+		Provider:   provider,
+		OwnerID:    "prod",
+		Policy:     "sync",
+		HashLength: 7,
+	}
+
+	_, err := reconciler.Reconcile(ctx, reconcile.Request{
+		Name: "api-health", Namespace: "default",
+	})
+
+	require.EqualError(t, err, "ambiguous external monitor candidates")
+	assert.Empty(t, provider.created)
+	assert.Empty(t, provider.updated)
+	synced := &mackerelv1alpha1.ExternalMonitor{}
+	require.NoError(t, k8sClient.Get(ctx, client.ObjectKeyFromObject(cr), synced))
+	ready := meta.FindStatusCondition(synced.Status.Conditions, operatorstatus.ConditionReady)
+	require.NotNil(t, ready)
+	assert.Equal(t, metav1.ConditionFalse, ready.Status)
+	assert.Equal(t, "ProviderError", ready.Reason)
+	assert.Equal(t, "ambiguous external monitor candidates", ready.Message)
+}
+
 func TestExternalMonitorReconciler_ReconcileRateLimited(t *testing.T) {
 	t.Parallel()
 

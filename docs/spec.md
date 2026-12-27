@@ -372,9 +372,13 @@ The operator records no Kubernetes Events and exposes only the standard controll
 | `internal/planner` | Pure functions that choose an action from the desired and actual states |
 | `internal/provider` | Mackerel API client wrapper and conversion |
 | `internal/status` | Status and condition helpers |
-| `internal/controller` | Reconciler, Secret resolution, and watches |
+| `internal/controller` | Reconcile logic shared by every monitor type (`monitorReconciler`), an adapter per type, Secret resolution, and watches |
 
 A new field passes through every layer: the CRD type, both models, the source conversion, the planner comparison, and both directions of the provider conversion.
+
+The flow in §3 does not depend on the monitor type.
+A `monitorAdapter` supplies what does: the desired state, the comparison, the provider calls, and the status fields that only one Kind has.
+`ExternalMonitor` is the only adapter so far.
 
 ## 8. Compatibility, testing, release
 
