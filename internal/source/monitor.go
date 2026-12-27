@@ -105,6 +105,22 @@ func ConnectivitySettings(cr *mackerelv1alpha1.ConnectivityMonitor) (monitor.Con
 	}, nil
 }
 
+// AnomalyDetectionSettings converts the spec of an AnomalyDetectionMonitor.
+func AnomalyDetectionSettings(cr *mackerelv1alpha1.AnomalyDetectionMonitor) (monitor.AnomalyDetectionSettings, error) {
+	settings := monitor.AnomalyDetectionSettings{
+		CommonSettings:      commonSettings(cr, &cr.Spec.MonitorSpec),
+		Scopes:              monitor.NormalizeScopes(cr.Spec.Scopes),
+		WarningSensitivity:  cr.Spec.WarningSensitivity,
+		CriticalSensitivity: cr.Spec.CriticalSensitivity,
+		MaxCheckAttempts:    cr.Spec.MaxCheckAttempts,
+	}
+	if from := cr.Spec.TrainingPeriodFrom; from != nil {
+		settings.TrainingPeriodFrom = new(int(from.Unix()))
+	}
+
+	return settings, nil
+}
+
 func scopeSettings(spec *mackerelv1alpha1.ScopeSpec) monitor.ScopeSettings {
 	return monitor.ScopeSettings{
 		Scopes:        monitor.NormalizeScopes(spec.Scopes),

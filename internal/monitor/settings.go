@@ -163,3 +163,25 @@ var _ Settings[ConnectivitySettings] = ConnectivitySettings{}
 func (s ConnectivitySettings) InSync(live ConnectivitySettings) bool {
 	return reflect.DeepEqual(s, live)
 }
+
+// AnomalyDetectionSettings are the settings of an anomaly detection monitor.
+type AnomalyDetectionSettings struct {
+	CommonSettings
+	// Scopes holds what NormalizeScopes returns.
+	Scopes              []string `json:"scopes"`
+	WarningSensitivity  string   `json:"warningSensitivity,omitempty"`
+	CriticalSensitivity string   `json:"criticalSensitivity,omitempty"`
+	MaxCheckAttempts    int      `json:"maxCheckAttempts"`
+	// TrainingPeriodFrom is in epoch seconds. The operator does not manage it when
+	// it is nil in the desired settings.
+	TrainingPeriodFrom *int `json:"trainingPeriodFrom,omitempty"`
+}
+
+var _ Settings[AnomalyDetectionSettings] = AnomalyDetectionSettings{}
+
+func (s AnomalyDetectionSettings) InSync(live AnomalyDetectionSettings) bool {
+	if s.TrainingPeriodFrom == nil {
+		live.TrainingPeriodFrom = nil
+	}
+	return reflect.DeepEqual(s, live)
+}

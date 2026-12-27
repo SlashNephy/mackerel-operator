@@ -1,0 +1,16 @@
+apiVersion: mackerel.starry.blue/v1alpha1
+kind: AnomalyDetectionMonitor
+metadata:
+  labels:
+    app.kubernetes.io/name: mackerel-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: web-anomaly
+spec:
+  name: Anomaly detection of the web servers
+  scopes:
+    - my-service:web
+  warningSensitivity: sensitive
+  criticalSensitivity: normal
+  maxCheckAttempts: 3
+  isMute: false
+  memo: Managed by Kubernetes

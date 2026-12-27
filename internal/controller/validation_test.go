@@ -38,6 +38,8 @@ var _ = Describe("Monitor validation", func() {
 		Entry("host metric with scopes", "HostMetricMonitor",
 			`{metric: cpu%, operator: ">", duration: 1, critical: 90, scopes: [app, app:web], excludeScopes: [app:batch]}`),
 		Entry("connectivity without any field", "ConnectivityMonitor", `{}`),
+		Entry("anomaly detection", "AnomalyDetectionMonitor",
+			`{scopes: [app:web], criticalSensitivity: normal, trainingPeriodFrom: "2026-01-01T00:00:00+09:00"}`),
 	)
 
 	DescribeTable("rejects", func(kind, spec, message string) {
@@ -59,6 +61,14 @@ var _ = Describe("Monitor validation", func() {
 		Entry("duplicate scopes", "ConnectivityMonitor", `{scopes: [app, app]}`, "Duplicate value"),
 		Entry("second spelling of a role", "ConnectivityMonitor", `{excludeScopes: ["app: web"]}`, "spec.excludeScopes"),
 		Entry("unknown alert status", "ConnectivityMonitor", `{alertStatusOnGone: OK}`, "spec.alertStatusOnGone"),
+		Entry("anomaly detection without a sensitivity", "AnomalyDetectionMonitor",
+			`{scopes: [app:web]}`, "at least one of warningSensitivity and criticalSensitivity must be set"),
+		Entry("anomaly detection for a service", "AnomalyDetectionMonitor",
+			`{scopes: [app], warningSensitivity: normal}`, "spec.scopes"),
+		Entry("anomaly detection without scopes", "AnomalyDetectionMonitor",
+			`{scopes: [], warningSensitivity: normal}`, "spec.scopes"),
+		Entry("training period that starts at the epoch", "AnomalyDetectionMonitor",
+			`{scopes: [app:web], warningSensitivity: normal, trainingPeriodFrom: "1970-01-01T00:00:00Z"}`, "must be after 1970"),
 	)
 
 	DescribeTable("refuses to change", func(kind, spec, field string) {

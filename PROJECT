@@ -63,4 +63,13 @@ resources:
   kind: ConnectivityMonitor
   path: github.com/SlashNephy/mackerel-operator/api/v1alpha1
   version: v1alpha1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: starry.blue
+  group: mackerel
+  kind: AnomalyDetectionMonitor
+  path: github.com/SlashNephy/mackerel-operator/api/v1alpha1
+  version: v1alpha1
 version: "3"

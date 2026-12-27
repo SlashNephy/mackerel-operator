@@ -40,4 +40,7 @@ resources:
 - connectivitymonitor_admin_role.yaml
 - connectivitymonitor_editor_role.yaml
 - connectivitymonitor_viewer_role.yaml
+- anomalydetectionmonitor_admin_role.yaml
+- anomalydetectionmonitor_editor_role.yaml
+- anomalydetectionmonitor_viewer_role.yaml
 
