@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/mackerelio/mackerel-client-go v0.49.0
 	github.com/onsi/ginkgo/v2 v2.40.1
-	github.com/onsi/gomega v1.47.2
+	github.com/onsi/gomega v1.47.3
 	github.com/stretchr/testify v1.12.1
 	k8s.io/api v0.37.4
 	k8s.io/apimachinery v0.37.4
